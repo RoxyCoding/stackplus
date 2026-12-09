@@ -6,14 +6,12 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 import java.util.function.IntConsumer;
 
@@ -27,12 +25,11 @@ final class StackPlusColorPickerScreen extends Screen {
     private static final int TEXTURE_SCALE = 4;
     private static final int TEXTURE_RADIUS = WHEEL_RADIUS * TEXTURE_SCALE;
     private static final int TEXTURE_SIZE = TEXTURE_RADIUS * 2 + 1;
-    private static final Identifier WHEEL_TEXTURE_ID = Identifier.fromNamespaceAndPath("stackplus", "color_wheel");
     private final Screen parent;
     private final IntConsumer colorConsumer;
     private int selectedColorRgb;
     private boolean dragging;
-    private DynamicTexture wheelTexture;
+    private TextureResources wheelTexture;
 
     private StackPlusColorPickerScreen(Screen parent, int initialColorRgb, IntConsumer colorConsumer) {
         super(Component.translatable("screen.stackplus.color_picker.title"));
@@ -47,7 +44,9 @@ final class StackPlusColorPickerScreen extends Screen {
 
     @Override
     protected void init() {
-        createWheelTexture();
+        if (wheelTexture == null) {
+            wheelTexture = createWheelTexture();
+        }
         int buttonY = getWheelCenterY() + WHEEL_RADIUS + 18;
         int buttonWidth = 68;
         int buttonGap = 6;
@@ -64,8 +63,8 @@ final class StackPlusColorPickerScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
         int centerX = this.width / 2;
         int centerY = getWheelCenterY();
         int left = centerX - 120;
@@ -77,13 +76,14 @@ final class StackPlusColorPickerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int centerX = this.width / 2;
         int centerY = getWheelCenterY();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, WHEEL_TEXTURE_ID,
-                centerX - WHEEL_RADIUS, centerY - WHEEL_RADIUS, 0, 0, WHEEL_SIZE, WHEEL_SIZE,
-                TEXTURE_SIZE, TEXTURE_SIZE, TEXTURE_SIZE, TEXTURE_SIZE);
+        int wheelX = centerX - WHEEL_RADIUS;
+        int wheelY = centerY - WHEEL_RADIUS;
+        graphics.blit(wheelTexture.textureView(), wheelTexture.sampler(),
+                wheelX, wheelY, wheelX + WHEEL_SIZE, wheelY + WHEEL_SIZE, 0, 1, 0, 1);
         drawSelectionMarker(graphics, centerX, centerY);
         graphics.centeredText(this.font, title, centerX, centerY - WHEEL_RADIUS - 28, 0xFFFFFFFF);
         graphics.centeredText(this.font, Component.translatable("screen.stackplus.color_picker.hint"), centerX, centerY - WHEEL_RADIUS - 12, 0xFFB8B8B8);
@@ -124,11 +124,16 @@ final class StackPlusColorPickerScreen extends Screen {
 
     @Override
     public void onClose() {
+        Minecraft.getInstance().setScreenAndShow(parent);
+    }
+
+    @Override
+    public void removed() {
         if (wheelTexture != null) {
-            Minecraft.getInstance().getTextureManager().release(WHEEL_TEXTURE_ID);
+            wheelTexture.close();
             wheelTexture = null;
         }
-        Minecraft.getInstance().setScreenAndShow(parent);
+        super.removed();
     }
 
     private void save() {
@@ -158,27 +163,28 @@ final class StackPlusColorPickerScreen extends Screen {
         return true;
     }
 
-    private void createWheelTexture() {
-        NativeImage image = new NativeImage(NativeImage.Format.RGBA, TEXTURE_SIZE, TEXTURE_SIZE, true);
-        for (int y = -TEXTURE_RADIUS; y <= TEXTURE_RADIUS; y += PIXEL_SIZE) {
-            for (int x = -TEXTURE_RADIUS; x <= TEXTURE_RADIUS; x += PIXEL_SIZE) {
-                double distance = Math.sqrt(x * x + y * y);
-                if (distance > TEXTURE_RADIUS + 0.5) {
-                    continue;
+    private static TextureResources createWheelTexture() {
+        try (NativeImage image = new NativeImage(NativeImage.Format.RGBA, TEXTURE_SIZE, TEXTURE_SIZE, true)) {
+            for (int y = -TEXTURE_RADIUS; y <= TEXTURE_RADIUS; y += PIXEL_SIZE) {
+                for (int x = -TEXTURE_RADIUS; x <= TEXTURE_RADIUS; x += PIXEL_SIZE) {
+                    double distance = Math.sqrt(x * x + y * y);
+                    if (distance > TEXTURE_RADIUS + 0.5) {
+                        continue;
+                    }
+                    float hue = (float) ((Math.atan2(y, x) / (Math.PI * 2.0) + 1.0) % 1.0);
+                    float saturation = (float) (distance / TEXTURE_RADIUS);
+                    int alpha = getEdgeAlpha(x, y);
+                    int rgb = hsvToRgb(hue, saturation, 1.0f);
+                    int red = (rgb >> 16) & 0xFF;
+                    int green = (rgb >> 8) & 0xFF;
+                    int blue = rgb & 0xFF;
+                    int abgr = (alpha << 24) | (blue << 16) | (green << 8) | red;
+                    image.setPixelABGR(x + TEXTURE_RADIUS, y + TEXTURE_RADIUS, abgr);
                 }
-                float hue = (float) ((Math.atan2(y, x) / (Math.PI * 2.0) + 1.0) % 1.0);
-                float saturation = (float) (distance / TEXTURE_RADIUS);
-                int alpha = getEdgeAlpha(x, y);
-                int rgb = hsvToRgb(hue, saturation, 1.0f);
-                int red = (rgb >> 16) & 0xFF;
-                int green = (rgb >> 8) & 0xFF;
-                int blue = rgb & 0xFF;
-                int abgr = (alpha << 24) | (blue << 16) | (green << 8) | red;
-                image.setPixelABGR(x + TEXTURE_RADIUS, y + TEXTURE_RADIUS, abgr);
             }
+            return TextureResources.from2dImage(() -> "stackplus_color_wheel", image,
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
         }
-        wheelTexture = new SmoothDynamicTexture(image);
-        Minecraft.getInstance().getTextureManager().register(WHEEL_TEXTURE_ID, wheelTexture);
     }
 
     private void drawSelectionMarker(GuiGraphicsExtractor graphics, int centerX, int centerY) {
@@ -194,13 +200,6 @@ final class StackPlusColorPickerScreen extends Screen {
         double distanceFromEdge = TEXTURE_RADIUS - Math.sqrt(x * x + y * y);
         double opacity = Math.max(0.0, Math.min(1.0, distanceFromEdge / (2.0 * TEXTURE_SCALE)));
         return (int) Math.round(opacity * 255.0);
-    }
-
-    private static final class SmoothDynamicTexture extends DynamicTexture {
-        private SmoothDynamicTexture(NativeImage image) {
-            super(() -> "stackplus_color_wheel", image);
-            this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-        }
     }
 
     private static int hsvToRgb(float hue, float saturation, float value) {

@@ -187,15 +187,11 @@ public final class StackPlusItemSelection {
         }
 
         @Override
-        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        }
-        @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
             renderPanels(graphics);
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            super.extractRenderState(graphics);
             renderSelectedItem(graphics);
-            renderItems(graphics, mouseX, mouseY);
+            renderItems(graphics, graphics.mouseX(), graphics.mouseY());
         }
 
         @Override

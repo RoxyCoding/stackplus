@@ -46,8 +46,8 @@ final class StackPlusDurabilityWarningScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int centerX = this.width / 2;
         int centerY = this.height / 2 - 38;
         graphics.centeredText(this.font, title, centerX, centerY, 0xFFFFFFFF);

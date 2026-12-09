@@ -196,12 +196,8 @@ public class StackPlusConfigScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
-    }
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         Layout layout = getLayout();
         drawCenteredText(graphics, this.title, this.width / 2, TITLE_Y, 0xFFFFFFFF);
         drawCenteredText(graphics, Component.translatable("screen.stackplus.config.stack_limit_label"), this.width / 2, layout.sectionLabelY(), 0xFFE0E0E0);
@@ -586,7 +582,7 @@ public class StackPlusConfigScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             graphics.fill(getX(), getY(), getRight(), getBottom(), PANEL_COLOR);
             graphics.outline(getX(), getY(), getWidth(), getHeight(), PANEL_BORDER_COLOR);
         }

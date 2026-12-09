@@ -95,8 +95,8 @@ final class StackPlusFontConfigScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
         int left = this.width / 2 - WIDTH / 2 - 12;
         int panelTop = panelTop();
         int panelWidth = WIDTH + 24;
@@ -105,8 +105,8 @@ final class StackPlusFontConfigScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int top = contentTop();
         graphics.centeredText(this.font, this.title, this.width / 2, panelTop() + 12, 0xFFFFFFFF);
         graphics.centeredText(this.font, Component.translatable("screen.stackplus.font_config.minecraft_hint"),

@@ -1,4 +1,12 @@
 {
+  "command.stackplus.server": "専用サーバー",
+  "command.stackplus.lan": "LANホスト",
+  "command.stackplus.local": "シングルプレイ",
+  "command.stackplus.info": "StackPlus | 設定元 %s | 基本のスタック上限 %s個",
+  "command.stackplus.reload": "スタック上限とアイテム別ルールを再読み込みしました。",
+  "command.stackplus.export": "アイテム別ルールを config/stackplus/item-rules.properties に書き出しました。",
+  "command.stackplus.import": "アイテム別ルールを読み込みました。以前のルールは config/stackplus/item-rules.previous.properties に保存しました。",
+  "command.stackplus.failed": "設定を反映できませんでした。ファイルとサーバーログを確認してください。",
   "button.stackplus.back": "戻る",
   "button.stackplus.add_preset": "追加",
   "button.stackplus.cancel": "キャンセル",

@@ -277,7 +277,7 @@ public class StackLimitConfig {
         return SESSION.active() != null;
     }
 
-    public static void setStackLimit(int value) {
+    public static synchronized void setStackLimit(int value) {
         if (!SESSION.isRemote() && stackLimit != clampStackLimit(value)) {
             stackLimit = clampStackLimit(value);
             publishLocalRules();
@@ -421,7 +421,7 @@ public class StackLimitConfig {
         saveConfig();
     }
 
-    public static void saveSettings(int stackLimitValue, DisplayMode displayModeValue, SelectedItemCountMode selectedItemCountModeValue,
+    public static synchronized void saveSettings(int stackLimitValue, DisplayMode displayModeValue, SelectedItemCountMode selectedItemCountModeValue,
                                     SelectedItemCountPosition selectedItemCountPositionValue,
                                     int selectedItemCountColorRgbValue,
                                     boolean updateNotificationsEnabledValue) {
@@ -439,7 +439,7 @@ public class StackLimitConfig {
         saveConfig();
     }
 
-    public static void saveItemStackLimit(Item item, int value) {
+    public static synchronized void saveItemStackLimit(Item item, int value) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -447,7 +447,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void saveItemStackLimit(ItemStack stack, int value) {
+    public static synchronized void saveItemStackLimit(ItemStack stack, int value) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -455,7 +455,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void saveItemStackLimits(Collection<Item> items, int value) {
+    public static synchronized void saveItemStackLimits(Collection<Item> items, int value) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -466,7 +466,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void saveStackVariantLimits(Collection<ItemStack> stacks, int value) {
+    public static synchronized void saveStackVariantLimits(Collection<ItemStack> stacks, int value) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -487,7 +487,7 @@ public class StackLimitConfig {
     }
 
     /** アイテム単位の明示的なスタック禁止を保存します。 */
-    public static void setItemStackingForbidden(Item item, boolean forbidden) {
+    public static synchronized void setItemStackingForbidden(Item item, boolean forbidden) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -500,7 +500,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void removeItemStackLimit(Item item) {
+    public static synchronized void removeItemStackLimit(Item item) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -512,7 +512,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void removeItemStackLimit(ItemStack stack) {
+    public static synchronized void removeItemStackLimit(ItemStack stack) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -527,7 +527,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void removeItemStackLimits(Collection<Item> items) {
+    public static synchronized void removeItemStackLimits(Collection<Item> items) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -541,7 +541,7 @@ public class StackLimitConfig {
         saveStackRules();
     }
 
-    public static void removeStackVariantLimits(Collection<ItemStack> stacks) {
+    public static synchronized void removeStackVariantLimits(Collection<ItemStack> stacks) {
         if (SESSION.isRemote()) {
             return;
         }
@@ -695,6 +695,31 @@ public class StackLimitConfig {
         }
     }
 
+    static synchronized void reloadStackRules() throws IOException {
+        replaceLocalRules(new StackRuleFiles(getConfigPath()).reload());
+    }
+
+    static synchronized void exportItemRules() throws IOException {
+        new StackRuleFiles(getConfigPath()).exportItems(SESSION.local());
+    }
+
+    static synchronized void importItemRules() throws IOException {
+        replaceLocalRules(new StackRuleFiles(getConfigPath()).importItems(SESSION.local()));
+    }
+
+    private static void replaceLocalRules(StackRules next) {
+        stackLimit = next.stackLimit();
+        itemStackLimits.clear();
+        itemStackLimits.putAll(next.itemStackLimits());
+        stackVariantLimits.clear();
+        stackVariantLimits.putAll(next.stackVariantLimits());
+        forcedStackableItems.clear();
+        forcedStackableItems.addAll(next.forcedStackableItems());
+        forbiddenStackableItems.clear();
+        forbiddenStackableItems.addAll(next.forbiddenStackableItems());
+        SESSION.updateLocal(next);
+    }
+
     private static void publishLocalRules() {
         SESSION.updateLocal(new StackRules(stackLimit, itemStackLimits, stackVariantLimits,
                 forcedStackableItems, forbiddenStackableItems));
@@ -705,7 +730,7 @@ public class StackLimitConfig {
         saveConfig();
     }
 
-    private static void saveConfig(StandardOpenOption... options) {
+    private static synchronized void saveConfig(StandardOpenOption... options) {
         Properties properties = SESSION.local().properties();
         properties.setProperty(DISPLAY_MODE_KEY, displayMode.getSerializedName());
         properties.setProperty(SLOT_COUNT_FONT_KEY, slotCountFont.getSerializedName());

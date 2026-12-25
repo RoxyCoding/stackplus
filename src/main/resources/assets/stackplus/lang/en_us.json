@@ -1,4 +1,12 @@
 {
+  "command.stackplus.server": "Dedicated server",
+  "command.stackplus.lan": "LAN host",
+  "command.stackplus.local": "Singleplayer",
+  "command.stackplus.info": "StackPlus | %s | Default stack limit %s",
+  "command.stackplus.reload": "StackPlus reloaded the stack limit and item rules.",
+  "command.stackplus.export": "Saved item rules to config/stackplus/item-rules.properties.",
+  "command.stackplus.import": "Imported item rules. Previous rules are in config/stackplus/item-rules.previous.properties.",
+  "command.stackplus.failed": "StackPlus could not apply the command. Check the file and the server log.",
   "button.stackplus.back": "Back",
   "button.stackplus.add_preset": "Add",
   "button.stackplus.cancel": "Cancel",

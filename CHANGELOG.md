@@ -2,7 +2,8 @@
 
 ### Multiplayer
 
-- **Already using 3.2.0?** Download the updated JAR for the server or LAN host and all players. The original 3.2.0 server applies `/stackplus import` immediately.
+- **Minecraft 26.4 and 26.4.1** now use one JAR. Download `stackplus-26.4.x-3.2.0.jar` from Assets and replace the old JAR on the server or LAN host and every client.
+- **Already using 3.2.0?** The original server applies `/stackplus import` immediately. Update before previewing changes.
 - Servers running StackPlus now require matching mod versions and automatically sync stack limits and item rules.
 - Everyone can check the stack limit with `/stackplus info`. Only OPs can use `/stackplus reload`, `/stackplus export` and `/stackplus import` in multiplayer.
 - `/stackplus import` now previews added, changed and removed rules. Run `/stackplus import confirm` within two minutes to apply them.
@@ -12,11 +13,6 @@
 - Fixed item loss when breaking a chest after lowering the stack limit.
 - Fixed local stack limits affecting container slots on servers without StackPlus.
 - Fixed update checks so stable releases take priority over matching betas.
-
-### Minecraft 26.4 and 26.4.1
-
-- One Fabric JAR supports both versions. Download `stackplus-26.4.x-3.2.0.jar` from Assets and replace your previous StackPlus JAR.
-- Requires Fabric Loader 0.20.1 or later, Fabric API, and Java 25 or later.
 
 ## StackPlus 3.1.4
 

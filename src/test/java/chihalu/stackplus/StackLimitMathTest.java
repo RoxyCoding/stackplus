@@ -4,10 +4,12 @@ import java.nio.file.Path;
 
 public final class StackLimitMathTest {
     public static void main(String[] args) {
+        StackRuleSessionTest.run();
         assertEquals(1_000, StackLimitMath.safeGiveMaxStackSize(1_000));
         assertEquals(Integer.MAX_VALUE / 100, StackLimitMath.safeGiveMaxStackSize(1_000_000_000));
         assertEquals(128, StackLimitMath.effectiveStackLimit(true, 64, 128, 100));
         assertEquals(150, StackLimitMath.effectiveStackLimit(true, 64, 128, 150));
+        assertEquals(1_000, StackLimitMath.effectiveStackLimit(true, 64, 256, 1_000));
         assertEquals(64, StackLimitMath.effectiveStackLimit(false, 64, 64, 150));
         assertEquals("999", StackCountFormatter.formatCompact(999));
         assertEquals("1K", StackCountFormatter.formatCompact(1_000));

@@ -27,6 +27,7 @@
   "screen.stackplus.config.display_mode.description.compact": "1000个及以上使用K/M/B缩写。",
   "screen.stackplus.config.existing_stack_hint": "降低上限不会自动拆分现有堆叠。",
   "screen.stackplus.config.server_rules_hint": "堆叠上限和物品规则由服务器设置。",
+  "screen.stackplus.config.inactive_rules_hint": "本地堆叠设置在此服务器上不生效。",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

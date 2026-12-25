@@ -36,8 +36,8 @@ public final class StackPlusItemSelection {
 
     public static void start(Screen parent, int itemStackLimit) {
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null && StackLimitConfig.areServerRulesActive()) {
-            StackLimitConfig.endRemoteSession();
+        if (StackLimitConfig.isRemoteSession()) {
+            return;
         }
         client.setScreenAndShow(new ItemSelectionScreen(parent, itemStackLimit));
     }

@@ -27,6 +27,7 @@
   "screen.stackplus.config.display_mode.description.compact": "Ab 1000 mit K/M/B kürzen.",
   "screen.stackplus.config.existing_stack_hint": "Das Senken des Limits teilt vorhandene Stapel nicht automatisch auf.",
   "screen.stackplus.config.server_rules_hint": "Der Server legt Stapelgrößen und Itemregeln fest.",
+  "screen.stackplus.config.inactive_rules_hint": "Lokale Stapellimits gelten auf diesem Server nicht.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

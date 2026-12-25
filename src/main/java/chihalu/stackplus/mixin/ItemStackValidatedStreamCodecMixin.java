@@ -26,9 +26,13 @@ public class ItemStackValidatedStreamCodecMixin {
     )
     private static void stackplus$wrapValidatedStreamCodec(StreamCodec<RegistryFriendlyByteBuf, ItemStack> codec,
                                                             CallbackInfoReturnable<StreamCodec<RegistryFriendlyByteBuf, ItemStack>> cir) {
+        StreamCodec<RegistryFriendlyByteBuf, ItemStack> original = cir.getReturnValue();
         cir.setReturnValue(new StreamCodec<>() {
             @Override
             public ItemStack decode(RegistryFriendlyByteBuf buffer) {
+                if (!StackLimitConfig.areStackRulesEnabled()) {
+                    return original.decode(buffer);
+                }
                 ItemStack decoded = codec.decode(buffer);
                 if (decoded.isEmpty()) {
                     return decoded;
@@ -38,7 +42,7 @@ public class ItemStackValidatedStreamCodecMixin {
 
             @Override
             public void encode(RegistryFriendlyByteBuf buffer, ItemStack value) {
-                codec.encode(buffer, value);
+                (StackLimitConfig.areStackRulesEnabled() ? codec : original).encode(buffer, value);
             }
         });
     }

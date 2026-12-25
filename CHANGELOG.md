@@ -15,7 +15,7 @@
 
 ### Minecraft 26.4 and 26.4.1
 
-- Download `stackplus-26.4-3.2.0.jar` or `stackplus-26.4.1-3.2.0.jar` from Assets for your Minecraft version.
+- One Fabric JAR supports both versions. Download `stackplus-26.4.x-3.2.0.jar` from Assets and replace your previous StackPlus JAR.
 - Requires Fabric Loader 0.20.1 or later, Fabric API, and Java 25 or later.
 
 ## StackPlus 3.1.4

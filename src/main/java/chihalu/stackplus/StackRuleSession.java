@@ -52,6 +52,12 @@ final class StackRuleSession {
     }
 
     // 同じティック内に複数の設定が更新された場合は最後の状態だけを送る。
+    synchronized void requestBroadcast() {
+        if (!remote) {
+            pendingBroadcast = true;
+        }
+    }
+
     synchronized StackRules pollBroadcast() {
         if (!pendingBroadcast) {
             return null;

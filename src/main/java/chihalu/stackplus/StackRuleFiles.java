@@ -5,6 +5,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -17,6 +19,10 @@ final class StackRuleFiles {
     private final Path config;
     private final Path exchange;
     private final Path previous;
+    private Stamp observed;
+    private boolean pending;
+
+    private record Stamp(FileTime modified, long size) {}
 
     StackRuleFiles(Path config) {
         this.config = config;
@@ -25,8 +31,56 @@ final class StackRuleFiles {
         previous = folder.resolve("item-rules.previous.properties");
     }
 
+    // エディタが書き込み中のファイルを読まないよう、連続する2回の確認で更新時刻とサイズが同じになるまで待つ。
+    boolean readyForReload() throws IOException {
+        var attrs = Files.readAttributes(config, BasicFileAttributes.class);
+        var stamp = new Stamp(attrs.lastModifiedTime(), attrs.size());
+        if (!stamp.equals(observed)) {
+            observed = stamp;
+            pending = true;
+            return false;
+        }
+        if (!pending) return false;
+        pending = false;
+        return true;
+    }
+
     StackRules reload() throws IOException {
-        return StackRules.checked(read(config));
+        return reloadSettings().rules();
+    }
+
+    StackRuleEdit.Result reloadSettings() throws IOException {
+        return checkedSettings(read(config));
+    }
+
+    private static StackRuleEdit.Result checkedSettings(Properties properties) {
+        StackRules rules = StackRules.checked(properties);
+        List<Integer> presets = new ArrayList<>();
+        for (String part : properties.getProperty("customStackLimitPresets", "").split(",")) {
+            if (part.isBlank()) continue;
+            int value = Integer.parseInt(part.trim());
+            if (StackRules.clamp(value) != value || presets.size() == StackLimitConfig.MAX_CUSTOM_STACK_LIMIT_PRESETS
+                    || presets.contains(value)) {
+                throw new IllegalArgumentException("Invalid customStackLimitPresets");
+            }
+            presets.add(value);
+        }
+        return new StackRuleEdit.Result(rules, List.copyOf(presets));
+    }
+
+    void saveEdited(StackRuleEdit.Result current, StackRuleEdit.Result result) throws IOException {
+        Properties saved = read(config);
+        if (!checkedSettings(saved).equals(current)) {
+            throw new IOException("Reload pending changes to stackplus.properties first");
+        }
+        saved.keySet().removeIf(key -> StackRules.isItemRule((String) key));
+        saved.putAll(result.rules().properties());
+        saved.setProperty("customStackLimitPresets", serializePresets(result.presets()));
+        write(config, saved);
+    }
+
+    static String serializePresets(List<Integer> presets) {
+        return presets.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     }
 
     void exportItems(StackRules current) throws IOException {

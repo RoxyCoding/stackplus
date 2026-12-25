@@ -84,6 +84,21 @@ final class StackRuleFilesTest {
                     }
                 }
             }
+            var edited = new StackRuleEdit.Result(other, java.util.List.of(64, 512));
+            files.saveEdited(files.reloadSettings(), edited);
+            if (!files.reloadSettings().equals(edited) || !Files.readString(config).contains("otherKey=kept")) {
+                throw new AssertionError("Rule or preset save did not survive reload");
+            }
+            if (files.readyForReload() || !files.readyForReload() || files.readyForReload()) {
+                throw new AssertionError("A stable save must trigger exactly one automatic reload");
+            }
+            Files.writeString(config, "stackLimit=30");
+            if (files.readyForReload()) throw new AssertionError("Read before write settled");
+            Files.writeString(config, "stackLimit=3000\ncustomStackLimitPresets=50,75");
+            if (files.readyForReload() || !files.readyForReload() || files.reload().stackLimit() != 3000
+                    || !files.reloadSettings().presets().equals(java.util.List.of(50, 75))) {
+                throw new AssertionError("Failed to reload the final save");
+            }
             Files.writeString(config, "stackLimit=not-a-number");
             try {
                 files.reload();

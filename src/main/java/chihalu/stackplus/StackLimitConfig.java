@@ -55,6 +55,9 @@ public class StackLimitConfig {
     private static final String DURABILITY_WARNING_SUPPRESSED_KEY = "durabilityWarningSuppressed";
     private static final NumberFormat NUMBER_FORMAT = NumberFormat.getIntegerInstance(Locale.US);
     private static final ConfigValues LOADED_CONFIG = loadConfig();
+    private static final StackRuleFiles RULE_FILES = new StackRuleFiles(getConfigPath());
+    private static volatile long localRulesRevision;
+    private static boolean reloadFailed;
     private static final StackRuleSession SESSION = new StackRuleSession(LOADED_CONFIG.rules());
     private static int stackLimit = LOADED_CONFIG.rules().stackLimit();
     private static DisplayMode displayMode = LOADED_CONFIG.displayMode();
@@ -376,11 +379,11 @@ public class StackLimitConfig {
         stackLimitPresetsVisible = visible;
     }
 
-    public static List<Integer> getCustomStackLimitPresets() {
+    public static synchronized List<Integer> getCustomStackLimitPresets() {
         return List.copyOf(customStackLimitPresets);
     }
 
-    public static boolean addCustomStackLimitPreset(int value) {
+    public static synchronized boolean addCustomStackLimitPreset(int value) {
         int clampedValue = clampStackLimit(value);
         if (customStackLimitPresets.contains(clampedValue)) {
             return false;
@@ -390,15 +393,17 @@ public class StackLimitConfig {
         }
 
         customStackLimitPresets.add(clampedValue);
+        SESSION.requestBroadcast();
         saveConfig();
         return true;
     }
 
-    public static boolean removeCustomStackLimitPreset(int value) {
+    public static synchronized boolean removeCustomStackLimitPreset(int value) {
         int clampedValue = clampStackLimit(value);
         if (!customStackLimitPresets.remove(Integer.valueOf(clampedValue))) {
             return false;
         }
+        SESSION.requestBroadcast();
 
         saveConfig();
         return true;
@@ -695,8 +700,57 @@ public class StackLimitConfig {
         }
     }
 
+    public static synchronized boolean applyServerEdits(net.minecraft.server.MinecraftServer server,
+            net.minecraft.server.level.ServerPlayer sender, List<StackRuleEdit> edits) throws IOException {
+        if (!server.getPlayerList().isOp(sender.nameAndId())) {
+            return false;
+        }
+        if (SESSION.isRemote()) {
+            throw new IllegalStateException("Cannot edit remote rules locally");
+        }
+        StackRules current = SESSION.local();
+        var result = StackRuleEdit.apply(current, customStackLimitPresets, edits,
+                id -> BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.parse(id)));
+        if (result.rules().encode().length() > 1_000_000) {
+            throw new IllegalArgumentException("Rules too large to sync");
+        }
+        RULE_FILES.saveEdited(new StackRuleEdit.Result(current, List.copyOf(customStackLimitPresets)), result);
+        reloadStackRules();
+        return true;
+    }
+
     static synchronized void reloadStackRules() throws IOException {
-        replaceLocalRules(new StackRuleFiles(getConfigPath()).reload());
+        var settings = RULE_FILES.reloadSettings();
+        if (settings.rules().equals(SESSION.local()) && settings.presets().equals(customStackLimitPresets)) {
+            return;
+        }
+        if (settings.rules().encode().length() > 1_000_000) {
+            throw new IllegalArgumentException("Rules too large to sync");
+        }
+        customStackLimitPresets.clear();
+        customStackLimitPresets.addAll(settings.presets());
+        replaceLocalRules(settings.rules());
+        SESSION.requestBroadcast();
+        localRulesRevision++;
+    }
+
+    public static long localRulesRevision() {
+        return localRulesRevision;
+    }
+
+    public static synchronized void checkForRuleChanges() {
+        if (SESSION.isRemote()) return;
+        try {
+            if (RULE_FILES.readyForReload()) {
+                reloadStackRules();
+                reloadFailed = false;
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            if (!reloadFailed) {
+                StackPlus.LOGGER.warn("StackPlus 設定を再読み込みできないため、現在の設定を維持します。", e);
+            }
+            reloadFailed = true;
+        }
     }
 
     static synchronized void exportItemRules() throws IOException {
@@ -816,6 +870,11 @@ public class StackLimitConfig {
         return BuiltInRegistries.ITEM.getKey(item).toString();
     }
 
+    public static String editKey(ItemStack stack, boolean wholeItem) {
+        String variant = wholeItem ? null : getStackVariantKey(stack);
+        return variant == null ? getItemId(stack.getItem()) : variant;
+    }
+
     private static String getStackVariantKey(ItemStack stack) {
         try {
             String itemId = getItemId(stack.getItem());
@@ -928,10 +987,7 @@ public class StackLimitConfig {
     }
 
     private static String serializeCustomStackLimitPresets() {
-        return customStackLimitPresets.stream()
-                .map(String::valueOf)
-                .reduce((left, right) -> left + "," + right)
-                .orElse("");
+        return StackRuleFiles.serializePresets(customStackLimitPresets);
     }
 
     private static Map<String, String> loadLastNotifiedReleaseVersions(Properties properties) {

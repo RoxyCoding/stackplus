@@ -73,6 +73,7 @@ public class StackPlusConfigScreen extends Screen {
     };
 
     private final Screen parent;
+    private final boolean serverRulesActive;
     private int pendingStackLimit;
     private StackLimitConfig.DisplayMode pendingDisplayMode;
     private StackLimitConfig.SelectedItemCountMode pendingSelectedItemCountMode;
@@ -93,6 +94,7 @@ public class StackPlusConfigScreen extends Screen {
     public StackPlusConfigScreen(Screen parent) {
         super(Component.translatable("screen.stackplus.config.title"));
         this.parent = parent;
+        this.serverRulesActive = StackLimitConfig.areServerRulesActive();
         this.pendingStackLimit = StackLimitConfig.getStackLimit();
         this.pendingDisplayMode = StackLimitConfig.getDisplayMode();
         this.pendingSelectedItemCountMode = StackLimitConfig.getSelectedItemCountMode();
@@ -115,11 +117,13 @@ public class StackPlusConfigScreen extends Screen {
 
         this.stackLimitSlider = new StackLimitSlider(left, layout.sliderY(), sliderWidth, 20, pendingStackLimit,
                 value -> setPendingStackLimit(value, false, true));
-        this.stackLimitSlider.setTooltip(Tooltip.create(Component.translatable("tooltip.stackplus.config.stack_limit")));
+        this.stackLimitSlider.active = !serverRulesActive;
+        this.stackLimitSlider.setTooltip(stackRuleTooltip("tooltip.stackplus.config.stack_limit"));
         addRenderableWidget(this.stackLimitSlider);
 
         this.stackLimitInput = new EditBox(this.font, left + sliderWidth + CONTROL_GAP, layout.sliderY(), INPUT_WIDTH, 20, stackLimitText(pendingStackLimit));
-        this.stackLimitInput.setTooltip(Tooltip.create(Component.translatable("tooltip.stackplus.config.stack_limit")));
+        this.stackLimitInput.active = !serverRulesActive;
+        this.stackLimitInput.setTooltip(stackRuleTooltip("tooltip.stackplus.config.stack_limit"));
         this.stackLimitInput.setMaxLength(14);
         this.stackLimitInput.setResponder(this::onStackLimitInputChanged);
         setStackLimitInputText(pendingStackLimit);
@@ -140,9 +144,9 @@ public class StackPlusConfigScreen extends Screen {
                     syncPendingStackLimitFromInput();
                     StackPlusItemSelection.start(this, pendingStackLimit);
                 })
-                .tooltip(Tooltip.create(Component.translatable("tooltip.stackplus.config.item_limits")))
+                .tooltip(stackRuleTooltip("tooltip.stackplus.config.item_limits"))
                 .bounds(left + secondaryButtonWidth + CONTROL_GAP, layout.displayModeY(), secondaryButtonWidth, 20)
-                .build());
+                .build()).active = !serverRulesActive;
 
         this.selectedItemCountButton = Button.builder(selectedItemCountModeText(pendingSelectedItemCountMode), button -> {
                     pendingSelectedItemCountMode = pendingSelectedItemCountMode.next();
@@ -208,7 +212,12 @@ public class StackPlusConfigScreen extends Screen {
             int left = this.width / 2 - getControlWidth() / 2;
             graphics.text(this.font, Component.literal((currentPage + 1) + "/" + pageCount), left + 60, layout.presetLabelY(), 0xFFB8B8B8, false);
         }
-        drawCenteredText(graphics, Component.translatable("screen.stackplus.config.existing_stack_hint"), this.width / 2, layout.hintY(), 0xFFB8B8B8);
+        String hint = serverRulesActive ? "screen.stackplus.config.server_rules_hint" : "screen.stackplus.config.existing_stack_hint";
+        drawCenteredText(graphics, Component.translatable(hint), this.width / 2, layout.hintY(), 0xFFB8B8B8);
+    }
+
+    private Tooltip stackRuleTooltip(String key) {
+        return Tooltip.create(Component.translatable(serverRulesActive ? "screen.stackplus.config.server_rules_hint" : key));
     }
 
     private void drawCenteredText(GuiGraphicsExtractor graphics, Component text, int centerX, int y, int color) {
@@ -363,9 +372,9 @@ public class StackPlusConfigScreen extends Screen {
         int x = left + column * (buttonWidth + gap);
         int y = presetY + row * 22;
         addRenderableWidget(Button.builder(message, button -> setPendingStackLimit(presetValue, true, true))
-                .tooltip(Tooltip.create(Component.translatable("tooltip.stackplus.config.preset")))
+                .tooltip(stackRuleTooltip("tooltip.stackplus.config.preset"))
                 .bounds(x, y, buttonWidth, 20)
-                .build());
+                .build()).active = !serverRulesActive;
     }
 
     private void addCustomPreset() {

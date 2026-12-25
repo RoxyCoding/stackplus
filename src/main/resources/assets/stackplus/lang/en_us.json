@@ -30,6 +30,7 @@
   "screen.stackplus.config.display_mode.description.99_plus": "Shows 100 or more as 99+.",
   "screen.stackplus.config.display_mode.description.compact": "Shortens 1000 or more with K/M/B.",
   "screen.stackplus.config.existing_stack_hint": "Lowering the limit does not split existing stacks.",
+  "screen.stackplus.config.server_rules_hint": "The server controls stack limits and item rules.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

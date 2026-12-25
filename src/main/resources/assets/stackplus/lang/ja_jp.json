@@ -30,6 +30,7 @@
   "screen.stackplus.config.display_mode.description.99_plus": "100個以上を99+で表示します。",
   "screen.stackplus.config.display_mode.description.compact": "1000個以上をK/M/Bで短縮表示します。",
   "screen.stackplus.config.existing_stack_hint": "上限を下げても既存スタックは自動分割されません。",
+  "screen.stackplus.config.server_rules_hint": "スタック上限とアイテム別ルールはサーバー側で設定します。",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

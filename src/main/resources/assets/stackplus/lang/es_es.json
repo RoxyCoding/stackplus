@@ -26,6 +26,7 @@
   "screen.stackplus.config.display_mode.description.99_plus": "Muestra 100 o más como 99+.",
   "screen.stackplus.config.display_mode.description.compact": "Reduce 1000 o más con K/M/B.",
   "screen.stackplus.config.existing_stack_hint": "Bajar el límite no divide automáticamente los montones existentes.",
+  "screen.stackplus.config.server_rules_hint": "El servidor controla los límites y las reglas de los objetos.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

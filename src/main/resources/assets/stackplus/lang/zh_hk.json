@@ -26,6 +26,7 @@
   "screen.stackplus.config.display_mode.description.99_plus": "100個以上顯示為99+。",
   "screen.stackplus.config.display_mode.description.compact": "1000個以上以K/M/B縮寫顯示。",
   "screen.stackplus.config.existing_stack_hint": "降低上限不會自動拆分既有堆疊。",
+  "screen.stackplus.config.server_rules_hint": "堆疊上限和物品規則由伺服器設定。",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

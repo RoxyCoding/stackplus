@@ -1,12 +1,11 @@
 package chihalu.stackplus;
 
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
@@ -28,25 +27,26 @@ public final class StackPlusIssueReportCommand {
     }
 
     public static void register() {
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("stackplus")
-                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("issue")
-                                .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("report")
-                                        .executes(context -> exportIssueReport(context.getSource()))))));
+        // クライアント側でルートを占有せず、レポート作成だけをローカルで処理する。
+        ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
+            if (!command.strip().matches("stackplus +issue +report")) {
+                return true;
+            }
+            exportIssueReport();
+            return false;
+        });
     }
 
-    private static int exportIssueReport(FabricClientCommandSource source) {
+    private static void exportIssueReport() {
         try {
             Path reportPath = writeIssueReport();
-            sendMessage(source, "StackPlus issue report exported.");
-            sendMessage(source, "Saved to: " + REPORT_DISPLAY_PATH);
-            sendMessage(source, "Please attach it to your GitHub issue.");
+            sendMessage("StackPlus issue report exported.");
+            sendMessage("Saved to: " + REPORT_DISPLAY_PATH);
+            sendMessage("Please attach it to your GitHub issue.");
             StackPlus.LOGGER.info("StackPlus issue report exported: {}", reportPath);
-            return 1;
         } catch (IOException exception) {
             StackPlus.LOGGER.warn("Failed to export the StackPlus issue report", exception);
-            sendMessage(source, "Failed to export the StackPlus issue report. Check the log for details.");
-            return 0;
+            sendMessage("Failed to export the StackPlus issue report. Check the log for details.");
         }
     }
 
@@ -125,7 +125,8 @@ public final class StackPlusIssueReportCommand {
                 .orElse("Not installed");
     }
 
-    private static void sendMessage(FabricClientCommandSource source, String message) {
-        source.sendFeedback(Component.literal(message).withStyle(ChatFormatting.YELLOW));
+    private static void sendMessage(String message) {
+        Minecraft.getInstance().gui.chatListener().handleSystemMessage(
+                Component.literal(message).withStyle(ChatFormatting.YELLOW), false);
     }
 }

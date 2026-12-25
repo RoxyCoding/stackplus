@@ -31,9 +31,21 @@ Install the **same StackPlus version** on the server or LAN host and every clien
 
 On startup, StackPlus creates `config/stackplus.properties` if it is missing. Existing settings are preserved.
 
-To change the default limit of 1,000 items, stop the server, edit `stackLimit` in that file, then restart the server. For example, set `stackLimit=256` for a limit of 256 items.
+To change the default limit of 1,000 items, edit `stackLimit` in that file and run `/stackplus reload`. For example, set `stackLimit=256` for a limit of 256 items.
 
 Players receive the server's stack limits and item rules when they join. A LAN host can also change these rules in Mod Menu while the world is open. Connected players receive the changes automatically. Only the host can edit the rules. Display preferences remain local to each client.
+
+### Commands
+
+Anyone can run `/stackplus info` to see the current default limit and whether it comes from singleplayer, a LAN host, or a dedicated server. The following commands require the world host or a dedicated server administrator.
+
+| Command | Effect |
+| --- | --- |
+| `/stackplus reload` | Read the global limit and item rules from `config/stackplus.properties` and sync them with connected players. |
+| `/stackplus export` | Write the active item rules to `config/stackplus/item-rules.properties`, replacing any previous export. |
+| `/stackplus import` | Replace item rules from that file. The global limit and display settings stay unchanged. |
+
+To transfer rules, export them in the source world, copy `item-rules.properties` to the destination's `config/stackplus/` directory, then import. To undo the last import, copy `item-rules.previous.properties` over `item-rules.properties` and import again.
 
 ## In Game
 

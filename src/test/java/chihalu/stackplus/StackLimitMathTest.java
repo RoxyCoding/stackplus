@@ -3,8 +3,9 @@ package chihalu.stackplus;
 import java.nio.file.Path;
 
 public final class StackLimitMathTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
         StackRuleSessionTest.run();
+        StackRuleFilesTest.run();
         assertEquals(1_000, StackLimitMath.safeGiveMaxStackSize(1_000));
         assertEquals(Integer.MAX_VALUE / 100, StackLimitMath.safeGiveMaxStackSize(1_000_000_000));
         assertEquals(128, StackLimitMath.effectiveStackLimit(true, 64, 128, 100));

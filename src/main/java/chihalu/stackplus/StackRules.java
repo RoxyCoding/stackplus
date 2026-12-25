@@ -36,6 +36,38 @@ record StackRules(int stackLimit, Map<String, Integer> itemStackLimits, Map<Stri
                 StackRuleConfigSupport.loadEnabledRuleIds(properties, FORBID));
     }
 
+    // コマンドでの読み込みでは、不正な値を黙って飛ばして既存ルールを消さない。
+    static StackRules checked(Properties properties) {
+        if (!properties.containsKey(LIMIT)) {
+            throw new IllegalArgumentException("Missing stackLimit");
+        }
+        for (String key : properties.stringPropertyNames()) {
+            String value = properties.getProperty(key);
+            if (key.equals(LIMIT) || key.startsWith(ITEM) || key.startsWith(VARIANT)) {
+                int limit = Integer.parseInt(value);
+                if (limit != clamp(limit) || key.equals(ITEM) || key.equals(VARIANT)) {
+                    throw new IllegalArgumentException("Invalid limit for " + key);
+                }
+            } else if (key.startsWith(FORCE) || key.startsWith(FORBID)) {
+                if (key.equals(FORCE) || key.equals(FORBID)
+                        || (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false"))) {
+                    throw new IllegalArgumentException("Invalid flag for " + key);
+                }
+            }
+        }
+        return load(properties);
+    }
+
+    static boolean isItemRule(String key) {
+        return key.startsWith(ITEM) || key.startsWith(VARIANT) || key.startsWith(FORCE) || key.startsWith(FORBID);
+    }
+
+    Properties itemProperties() {
+        Properties items = properties();
+        items.remove(LIMIT);
+        return items;
+    }
+
     private static Map<String, Integer> loadLimits(Properties properties, String prefix) {
         Map<String, Integer> limits = new LinkedHashMap<>();
         for (String key : properties.stringPropertyNames()) {

@@ -18,6 +18,7 @@ public class StackPlus implements ModInitializer {
 	public void onInitialize() {
 		StackLimitConfig.createConfigIfMissing();
 		StackRulesNetworking.registerServer();
+		StackPlusCommands.register();
 		// このコードはMinecraftがMod読み込み準備完了状態になると直ちに実行されます。
 		// ただし、一部のもの（リソースなど）はまだ初期化されていない可能性があります。
 		// 注意深く進めてください。

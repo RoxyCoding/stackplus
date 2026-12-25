@@ -1,15 +1,28 @@
 ## StackPlus 3.2.0
 
+### Installation
+
+- **Minecraft 26.4 and 26.4.1** share one download, `stackplus-26.4.x-3.2.0.jar`. Requires Fabric Loader 0.20.1 or later, Fabric API and Java 25 or later. Install Mod Menu for in-game settings.
+- **Already using 3.2.0?** Replace the JAR on the server or LAN host and every client. Earlier 3.2.0 builds use an incompatible network protocol and may apply imports without a preview.
+
 ### Multiplayer
 
-- **Minecraft 26.4 and 26.4.1** now use one JAR. Download `stackplus-26.4.x-3.2.0.jar` from Assets and replace the old JAR on the server or LAN host and every client.
-- **Already using 3.2.0?** The original server applies `/stackplus import` immediately. Update before previewing changes.
-- Servers running StackPlus now require matching mod versions and automatically sync stack limits and item rules.
-- Everyone can check the stack limit with `/stackplus info`. Only OPs can use `/stackplus reload`, `/stackplus export` and `/stackplus import` in multiplayer.
-- `/stackplus import` now previews added, changed and removed rules. Run `/stackplus import confirm` within two minutes to apply them.
+- Servers require matching StackPlus versions and sync stack limits and per-item rules when players join.
+- OPs can edit server limits, per-item rules and presets in Mod Menu. Saving applies changes to everyone immediately. Other players can view the rules.
+- The server automatically reloads valid changes to `config/stackplus.properties`. Invalid edits leave the current rules in place.
+- Each player controls their own number format, text color, font and item count display.
+
+### Commands
+
+- Everyone can use `/stackplus info`. Only OPs can use `/stackplus reload`, `/stackplus export` and `/stackplus import` in multiplayer.
+- `/stackplus import` previews added, changed and removed rules. Run `/stackplus import confirm` within two minutes to apply them.
 
 ### Fixes
 
+- Fixed server limits reverting after saving in Mod Menu.
+- Fixed OP-only commands appearing in suggestions for other players.
+- Moved the selected item count above the experience and locator bars.
+- Fixed a missing texture warning when no custom font was installed.
 - Fixed item loss when breaking a chest after lowering the stack limit.
 - Fixed local stack limits affecting container slots on servers without StackPlus.
 - Fixed update checks so stable releases take priority over matching betas.

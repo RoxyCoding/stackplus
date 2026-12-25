@@ -17,6 +17,13 @@ StackPlus also keeps huge counts readable, provides per-item rules, and puts eve
 | Display customization | Change the counter position, visibility, and text color. |
 | Font customization | Choose the font used for item counts. |
 | Update notifications | Enable or disable update notices from the settings screen. |
+| Multiplayer version check | Servers running StackPlus require a compatible build of the same mod version. |
+| Server rule sync | Players receive the server’s stack limits and per-item rules when they join and whenever the rules change. |
+| OP controls in Mod Menu | Operators can edit server limits, per-item rules and presets. Other players can view the rules. |
+| Automatic reload | Mod Menu saves take effect immediately. The server also detects edits to `config/stackplus.properties` and keeps the current rules if an edit is invalid. |
+| Stack limit commands | Anyone can check the active limit with `/stackplus info`. Operators can reload rules with `/stackplus reload`. |
+| Rule export and import | Operators can save rules with `/stackplus export`, preview changes with `/stackplus import` and apply them with `/stackplus import confirm`. |
+| Personal display settings | Each player can choose their own number format, text color, font and item count visibility in multiplayer. |
 
 Damageable equipment, including tools, weapons, armor, and shields, follows vanilla behavior and remains unstackable by default.
 

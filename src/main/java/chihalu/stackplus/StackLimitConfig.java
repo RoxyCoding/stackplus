@@ -17,6 +17,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.text.NumberFormat;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -756,7 +757,13 @@ public class StackLimitConfig {
         return clampedStack;
     }
 
-    private static void saveConfig() {
+    static void createConfigIfMissing() {
+        if (Files.notExists(getConfigPath())) {
+            saveConfig(StandardOpenOption.CREATE_NEW);
+        }
+    }
+
+    private static void saveConfig(StandardOpenOption... options) {
         Properties properties = new Properties();
         Properties persistedStackRules = serverRulesActive ? readStackRules(localStackRules) : null;
         properties.setProperty(STACK_LIMIT_KEY, persistedStackRules == null
@@ -789,7 +796,7 @@ public class StackLimitConfig {
         Path configPath = getConfigPath();
         try {
             Files.createDirectories(configPath.getParent());
-            try (OutputStream output = Files.newOutputStream(configPath)) {
+            try (OutputStream output = Files.newOutputStream(configPath, options)) {
                 properties.store(output, "StackPlus configuration");
             }
         } catch (IOException exception) {

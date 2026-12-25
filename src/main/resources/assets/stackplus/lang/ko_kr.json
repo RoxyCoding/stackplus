@@ -26,6 +26,7 @@
   "screen.stackplus.config.display_mode.description.99_plus": "100개 이상을 99+로 표시합니다.",
   "screen.stackplus.config.display_mode.description.compact": "1000개 이상을 K/M/B로 축약합니다.",
   "screen.stackplus.config.existing_stack_hint": "제한을 낮춰도 기존 스택은 자동으로 나뉘지 않습니다.",
+  "screen.stackplus.config.server_rules_hint": "스택 한도와 아이템별 규칙은 서버에서 설정합니다.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

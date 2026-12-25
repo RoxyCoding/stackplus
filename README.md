@@ -21,9 +21,17 @@ Damageable equipment, including tools, weapons, armor, and shields, follows vani
 
 ## Configuration
 
-[Mod Menu](https://modrinth.com/mod/modmenu) is required for all non-snapshot versions. It provides access to every in-game setting, including exact limits, presets, count formatting, and item-specific rules.
+Install [Mod Menu](https://modrinth.com/mod/modmenu) on the client to configure singleplayer stack limits, presets, item rules, and display preferences.
 
-Snapshot versions can run without Mod Menu. In that case, the maximum stack size remains at the default value of **1,000**.
+Snapshot versions can run without Mod Menu. The default stack limit is **1,000**.
+
+### Dedicated servers
+
+Install StackPlus on both the server and each client. On startup, StackPlus creates `config/stackplus.properties` if it is missing. Existing settings are preserved.
+
+To change the default limit of 1,000 items, stop the server, edit `stackLimit` in that file, then restart the server. For example, set `stackLimit=256` for a limit of 256 items.
+
+Players receive the server's stack limits and item rules when they join. These rules are read-only in Mod Menu while connected. Display preferences remain local to each client.
 
 ## In Game
 

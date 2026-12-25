@@ -26,6 +26,7 @@
   "screen.stackplus.config.display_mode.description.99_plus": "Показывает 100 и больше как 99+.",
   "screen.stackplus.config.display_mode.description.compact": "Сокращает 1000 и больше с K/M/B.",
   "screen.stackplus.config.existing_stack_hint": "Уменьшение лимита не разделяет существующие стопки автоматически.",
+  "screen.stackplus.config.server_rules_hint": "Лимиты стопок и правила для предметов задаёт сервер.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

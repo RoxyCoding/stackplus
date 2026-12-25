@@ -6,6 +6,9 @@ public final class StackLimitMathTest {
     public static void main(String[] args) throws java.io.IOException {
         StackRuleSessionTest.run();
         StackRuleFilesTest.run();
+        assertEquals(1, Integer.signum(StackPlusUpdateNotifier.compareVersions("3.2.1", "3.2.1-beta")));
+        assertEquals(-1, Integer.signum(StackPlusUpdateNotifier.compareVersions("3.2.1-beta", "3.2.1")));
+        assertEquals(0, StackPlusUpdateNotifier.compareVersions("v3.2.1-beta", "3.2.1-beta"));
         assertEquals(1_000, StackLimitMath.safeGiveMaxStackSize(1_000));
         assertEquals(Integer.MAX_VALUE / 100, StackLimitMath.safeGiveMaxStackSize(1_000_000_000));
         assertEquals(128, StackLimitMath.effectiveStackLimit(true, 64, 128, 100));

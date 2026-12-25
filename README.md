@@ -33,19 +33,22 @@ On startup, StackPlus creates `config/stackplus.properties` if it is missing. Ex
 
 To change the default limit of 1,000 items, edit `stackLimit` in that file and run `/stackplus reload`. For example, set `stackLimit=256` for a limit of 256 items.
 
-Players receive the server's stack limits and item rules when they join. A LAN host can also change these rules in Mod Menu while the world is open. Connected players receive the changes automatically. Only the host can edit the rules. Display preferences remain local to each client.
+Players receive the server's stack limits and item rules when they join. A LAN host can also change these rules in Mod Menu while the world is open. Connected players receive the changes automatically. Display preferences remain local to each client.
 
 ### Commands
 
-Anyone can run `/stackplus info` to see the current default limit and whether it comes from singleplayer, a LAN host, or a dedicated server. The following commands require the world host or a dedicated server administrator.
+Anyone can run `/stackplus info` to see the current default limit and where it comes from. On dedicated servers and LAN worlds, only operators (OPs) can run the commands below. The dedicated server console and singleplayer world owner can also use them.
 
 | Command | Effect |
 | --- | --- |
 | `/stackplus reload` | Read the global limit and item rules from `config/stackplus.properties` and sync them with connected players. |
 | `/stackplus export` | Write the active item rules to `config/stackplus/item-rules.properties`, replacing any previous export. |
-| `/stackplus import` | Replace item rules from that file. The global limit and display settings stay unchanged. |
+| `/stackplus import` | Preview added, changed and removed item rules without saving. Use `/stackplus import 2` to view the second page. |
+| `/stackplus import confirm` | Apply all previewed changes within two minutes. The global limit and display settings stay unchanged. |
 
-To transfer rules, export them in the source world, copy `item-rules.properties` to the destination's `config/stackplus/` directory, then import. To undo the last import, copy `item-rules.previous.properties` over `item-rules.properties` and import again.
+Use the revised 3.2.0 JAR on the server or LAN host and every client. **The original 3.2.0 server applies `/stackplus import` immediately.** Check that `/stackplus import confirm` appears in command suggestions before previewing.
+
+To transfer rules, export them in the source world and copy `item-rules.properties` to the destination's `config/stackplus/` directory. The same player or console must preview and confirm. If the rules change in between, start a new preview. To undo the last import, copy `item-rules.previous.properties` over `item-rules.properties`, then preview and confirm again.
 
 ## In Game
 

@@ -703,8 +703,16 @@ public class StackLimitConfig {
         new StackRuleFiles(getConfigPath()).exportItems(SESSION.local());
     }
 
-    static synchronized void importItemRules() throws IOException {
-        replaceLocalRules(new StackRuleFiles(getConfigPath()).importItems(SESSION.local()));
+    static synchronized StackRuleFiles.Preview previewItemRules() throws IOException {
+        return new StackRuleFiles(getConfigPath()).previewItems(SESSION.local());
+    }
+
+    static synchronized boolean importItemRules(StackRuleFiles.Preview preview) throws IOException {
+        if (!new StackRuleFiles(getConfigPath()).importItems(SESSION.local(), preview)) {
+            return false;
+        }
+        replaceLocalRules(preview.after());
+        return true;
     }
 
     private static void replaceLocalRules(StackRules next) {

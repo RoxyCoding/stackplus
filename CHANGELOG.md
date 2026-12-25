@@ -1,3 +1,27 @@
+## StackPlus 3.1.4
+
+### Fixes
+
+- Dedicated servers now create `config/stackplus.properties` on startup if the file is missing. Existing settings are preserved. [Issue #27](https://github.com/RoxyCoding/stackplus/issues/27)
+- While connected to a server that manages stack rules, Mod Menu now disables the stack limit and item rule controls and explains why. You can still change display preferences locally.
+
+### Minecraft 26.4.1 support
+
+- Added a Fabric build for Minecraft 26.4.1 alongside the updated 26.4 build.
+
+### Server setup
+
+Install StackPlus on the server and each client. To change the default limit of 1,000 items, stop the server, edit `stackLimit` in the server's `config/stackplus.properties`, then restart it. For example, `stackLimit=256` sets a limit of 256 items.
+
+### Downloads
+
+| Minecraft | Fabric build | Source code |
+| --- | --- | --- |
+| 26.4 | [stackplus-26.4-3.1.4.jar](https://github.com/RoxyCoding/stackplus/releases/download/3.1.4/stackplus-26.4-3.1.4.jar) | [26.4](https://github.com/RoxyCoding/stackplus/tree/b69c90c77c5a5a41282ad40485721fba375567da) |
+| 26.4.1 | [stackplus-26.4.1-3.1.4.jar](https://github.com/RoxyCoding/stackplus/releases/download/3.1.4/stackplus-26.4.1-3.1.4.jar) | [26.4.1](https://github.com/RoxyCoding/stackplus/tree/629e25c659c80113200cddbc38ad456f1c26bc58) |
+
+Choose the JAR that matches your Minecraft version. Both builds require Fabric Loader 0.20.1 or later, Fabric API, and Java 25 or later.
+
 ## StackPlus 3.1.3
 
 ### Fixes

@@ -7,6 +7,9 @@ import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.SemanticVersion;
+import net.fabricmc.loader.api.Version;
+import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -161,7 +164,17 @@ public final class StackPlusUpdateNotifier {
         return element.getAsString();
     }
 
-    private static int compareVersions(String left, String right) {
+    static int compareVersions(String left, String right) {
+        try {
+            Version candidate = SemanticVersion.parse(normalizeVersion(left));
+            return candidate.compareTo(SemanticVersion.parse(normalizeVersion(right)));
+        } catch (VersionParsingException exception) {
+            // 旧形式のバージョン名には従来の比較方法を使う。
+            return compareLegacyVersions(left, right);
+        }
+    }
+
+    private static int compareLegacyVersions(String left, String right) {
         String[] leftParts = normalizeVersion(left).split("\\.");
         String[] rightParts = normalizeVersion(right).split("\\.");
         int maxLength = Math.max(leftParts.length, rightParts.length);

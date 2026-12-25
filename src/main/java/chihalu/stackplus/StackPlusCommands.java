@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.permission.v1.PermissionContext;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permissions;
 
@@ -14,22 +15,26 @@ final class StackPlusCommands {
     }
 
     static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, selection) ->
-                dispatcher.register(Commands.literal("stackplus")
-                        .then(Commands.literal("info").executes(context -> info(context.getSource())))
-                        .then(Commands.literal("reload").requires(PermissionPredicates.custom(StackPlusCommands::canManage, false))
-                                .executes(context -> run(context.getSource(), StackLimitConfig::reloadStackRules,
-                                        "reload", "StackPlus reloaded the stack limit and item rules.")))
-                        .then(Commands.literal("export").requires(PermissionPredicates.custom(StackPlusCommands::canManage, false))
-                                .executes(context -> run(context.getSource(), StackLimitConfig::exportItemRules,
-                                        "export", "Saved item rules to config/stackplus/item-rules.properties.")))
-                        .then(Commands.literal("import").requires(PermissionPredicates.custom(StackPlusCommands::canManage, false))
-                                .executes(context -> run(context.getSource(), StackLimitConfig::importItemRules,
-                                        "import", "Imported item rules. Previous rules are in config/stackplus/item-rules.previous.properties.")))
-                        .then(Commands.literal("issue").then(Commands.literal("report").executes(context -> {
-                            context.getSource().sendFailure(Component.literal("Run /stackplus issue report in your game client."));
-                            return 0;
-                        })))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, selection) -> {
+            var imports = new StackRuleImportCommand();
+            dispatcher.register(Commands.literal("stackplus")
+                    .then(Commands.literal("info").executes(context -> info(context.getSource())))
+                    .then(Commands.literal("reload").requires(PermissionPredicates.custom(StackPlusCommands::canManage, false))
+                            .executes(context -> run(context.getSource(), StackLimitConfig::reloadStackRules,
+                                    "reload", "StackPlus reloaded the stack limit and item rules.")))
+                    .then(Commands.literal("export").requires(PermissionPredicates.custom(StackPlusCommands::canManage, false))
+                            .executes(context -> run(context.getSource(), StackLimitConfig::exportItemRules,
+                                    "export", "Saved item rules to config/stackplus/item-rules.properties.")))
+                    .then(Commands.literal("import").requires(PermissionPredicates.custom(StackPlusCommands::canManage, false))
+                            .executes(context -> imports.preview(context.getSource(), 1))
+                            .then(Commands.argument("page", IntegerArgument.integer(1))
+                                    .executes(context -> imports.preview(context.getSource(), IntegerArgument.getInteger(context, "page"))))
+                            .then(Commands.literal("confirm").executes(context -> imports.confirm(context.getSource()))))
+                    .then(Commands.literal("issue").then(Commands.literal("report").executes(context -> {
+                        context.getSource().sendFailure(Component.literal("Run /stackplus issue report in your game client."));
+                        return 0;
+                    }))));
+        });
     }
 
     private static boolean canManage(PermissionContext context) {
@@ -37,11 +42,16 @@ final class StackPlusCommands {
         if (source == null || source.getServer() == null) {
             return false;
         }
-        if (source.getServer().isDedicatedServer()) {
-            return source.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
-        }
+        var server = source.getServer();
         var player = source.getPlayer();
-        return player != null && source.getServer().isSingleplayerOwner(player.nameAndId());
+        if (player == null) {
+            return server.isDedicatedServer() && source.getEntity() == null
+                    && source.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
+        }
+        if (!server.isDedicatedServer() && !server.isPublished()) {
+            return server.isSingleplayerOwner(player.nameAndId());
+        }
+        return server.getPlayerList().isOp(player.nameAndId());
     }
 
     private static int info(CommandSourceStack source) {
@@ -62,11 +72,15 @@ final class StackPlusCommands {
             source.sendSuccess(() -> Component.translatableWithFallback("command.stackplus." + key, fallback), false);
             return 1;
         } catch (IOException | IllegalArgumentException exception) {
-            StackPlus.LOGGER.warn("StackPlus /stackplus {} failed", key, exception);
-            source.sendFailure(Component.translatableWithFallback("command.stackplus.failed",
-                    "StackPlus could not apply the command. Check the file and the server log."));
-            return 0;
+            return failed(source, key, exception);
         }
+    }
+
+    static int failed(CommandSourceStack source, String key, Exception exception) {
+        StackPlus.LOGGER.warn("StackPlus /stackplus {} failed", key, exception);
+        source.sendFailure(Component.translatableWithFallback("command.stackplus.failed",
+                "StackPlus could not apply the command. Check the file and the server log."));
+        return 0;
     }
 
     @FunctionalInterface

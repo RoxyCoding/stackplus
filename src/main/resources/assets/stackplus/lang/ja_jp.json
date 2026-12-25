@@ -1,4 +1,9 @@
 {
+  "stackplus.edit.title": "サーバー設定を編集中",
+  "stackplus.edit.saved": "サーバー設定を保存しました。",
+  "stackplus.edit.denied": "サーバー設定の変更にはOP権限が必要です。",
+  "stackplus.edit.failed": "設定を保存できませんでした。サーバーログを確認してください。",
+  "stackplus.edit.large": "変更が多すぎます。選択するアイテムを減らしてください。",
   "command.stackplus.server": "専用サーバー",
   "command.stackplus.lan": "LANホスト",
   "command.stackplus.local": "シングルプレイ",

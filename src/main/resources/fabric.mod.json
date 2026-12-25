@@ -5,7 +5,7 @@
 	"name": "StackPlus",
 	"description": "The stack size can be set to a maximum of 1,000,000,000.",
 	"authors": [
-		"chihalu"
+		"Roxy"
 	],
 	"contact": {
 		"homepage": "https://chihalucoding.github.io/stackplus-release-note/",
@@ -43,7 +43,7 @@
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
-		"minecraft": ">=26.4.1 <26.5",
+		"minecraft": ">=26.4 <26.5",
 		"java": ">=25",
 		"fabric-api": "*",
 		"fabric-mod-protocol-api-v1": "*"

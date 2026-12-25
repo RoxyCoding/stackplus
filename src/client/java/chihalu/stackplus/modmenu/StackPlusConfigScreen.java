@@ -1,6 +1,9 @@
 package chihalu.stackplus.modmenu;
 
 import chihalu.stackplus.StackLimitConfig;
+import chihalu.stackplus.StackRuleEdit;
+import chihalu.stackplus.StackRuleEdit.Action;
+import chihalu.stackplus.network.StackRulesClientNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -74,6 +77,8 @@ public class StackPlusConfigScreen extends Screen {
 
     private final Screen parent;
     private boolean rulesLocked;
+    private long revision = StackRulesClientNetworking.revision();
+    private int observedLimit = StackLimitConfig.getStackLimit();
     private boolean rulesAvailable;
     private int pendingStackLimit;
     private StackLimitConfig.DisplayMode pendingDisplayMode;
@@ -95,7 +100,7 @@ public class StackPlusConfigScreen extends Screen {
     public StackPlusConfigScreen(Screen parent) {
         super(Component.translatable("screen.stackplus.config.title"));
         this.parent = parent;
-        this.rulesLocked = StackLimitConfig.isRemoteSession();
+        this.rulesLocked = StackRulesClientNetworking.locked();
         this.rulesAvailable = StackLimitConfig.areStackRulesEnabled();
         this.pendingStackLimit = StackLimitConfig.getStackLimit();
         this.pendingDisplayMode = StackLimitConfig.getDisplayMode();
@@ -109,15 +114,18 @@ public class StackPlusConfigScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        boolean remote = StackLimitConfig.isRemoteSession();
+        boolean locked = StackRulesClientNetworking.locked();
         boolean available = StackLimitConfig.areStackRulesEnabled();
-        if (rulesLocked != remote || rulesAvailable != available) {
-            rulesLocked = remote;
+        if (rulesLocked != locked || rulesAvailable != available || revision != StackRulesClientNetworking.revision()) {
+            int limit = StackLimitConfig.getStackLimit();
+            if (locked || rulesLocked != locked || observedLimit != limit) {
+                pendingStackLimit = limit;
+            }
+            observedLimit = limit;
+            revision = StackRulesClientNetworking.revision();
+            rulesLocked = locked;
             rulesAvailable = available;
-            pendingStackLimit = StackLimitConfig.getStackLimit();
             rebuildWidgets();
-        } else if (remote && pendingStackLimit != StackLimitConfig.getStackLimit()) {
-            setPendingStackLimit(StackLimitConfig.getStackLimit(), true, true);
         }
     }
 
@@ -230,7 +238,9 @@ public class StackPlusConfigScreen extends Screen {
             graphics.text(this.font, Component.literal((currentPage + 1) + "/" + pageCount), left + 60, layout.presetLabelY(), 0xFFB8B8B8, false);
         }
         String hint = rulesLocked ? ruleHint() : "screen.stackplus.config.existing_stack_hint";
-        drawCenteredText(graphics, Component.translatable(hint), this.width / 2, layout.hintY(), 0xFFB8B8B8);
+        boolean editing = !rulesLocked && StackLimitConfig.isRemoteSession();
+        drawCenteredText(graphics, editing ? Component.translatable("stackplus.edit.title") : Component.translatable(hint),
+                this.width / 2, layout.hintY(), editing ? 0xFFFFCC55 : 0xFFB8B8B8);
     }
 
     private String ruleHint() {
@@ -255,7 +265,13 @@ public class StackPlusConfigScreen extends Screen {
     }
 
     void saveUnchecked() {
-        StackLimitConfig.saveSettings(pendingStackLimit, pendingDisplayMode, pendingSelectedItemCountMode, pendingSelectedItemCountPosition,
+        boolean locked = StackRulesClientNetworking.locked();
+        if (!locked && StackLimitConfig.isRemoteSession() && pendingStackLimit != observedLimit
+                && observedLimit == StackLimitConfig.getStackLimit()) {
+            StackRulesClientNetworking.send(List.of(new StackRuleEdit(Action.LIMIT, "", pendingStackLimit)));
+        }
+        StackLimitConfig.saveSettings(locked ? StackLimitConfig.getStackLimit() : pendingStackLimit,
+                pendingDisplayMode, pendingSelectedItemCountMode, pendingSelectedItemCountPosition,
                 pendingSelectedItemCountColorRgb, pendingUpdateNotificationsEnabled);
         StackLimitConfig.saveStackLimitPresetsVisible(pendingStackLimitPresetsVisible);
     }
@@ -361,7 +377,7 @@ public class StackPlusConfigScreen extends Screen {
         for (int builtInIndex = 0; builtInIndex < STACK_LIMIT_PRESETS.length; builtInIndex++) {
             presets.add(new PresetEntry(Component.translatable(STACK_LIMIT_PRESET_KEYS[builtInIndex]), STACK_LIMIT_PRESETS[builtInIndex]));
         }
-        for (int customPreset : StackLimitConfig.getCustomStackLimitPresets()) {
+        for (int customPreset : StackRulesClientNetworking.presets()) {
             presets.add(new PresetEntry(Component.literal(formatPreset(customPreset)), customPreset));
         }
         return presets;
@@ -402,7 +418,11 @@ public class StackPlusConfigScreen extends Screen {
 
     private void addCustomPreset() {
         syncPendingStackLimitFromInput();
-        if (!isBuiltInPreset(pendingStackLimit) && StackLimitConfig.addCustomStackLimitPreset(pendingStackLimit)) {
+        if (StackRulesClientNetworking.locked() || isBuiltInPreset(pendingStackLimit)) return;
+        if (StackLimitConfig.isRemoteSession()) {
+            StackRulesClientNetworking.send(List.of(new StackRuleEdit(Action.ADD_PRESET, "", pendingStackLimit)));
+            presetPage = getPresetPageCount(createPresetEntries().size() + 1) - 1;
+        } else if (StackLimitConfig.addCustomStackLimitPreset(pendingStackLimit)) {
             presetPage = getPresetPageCount(createPresetEntries().size()) - 1;
             rebuildWidgets();
         }
@@ -410,7 +430,10 @@ public class StackPlusConfigScreen extends Screen {
 
     private void removeCustomPreset() {
         syncPendingStackLimitFromInput();
-        if (StackLimitConfig.removeCustomStackLimitPreset(pendingStackLimit)) {
+        if (StackRulesClientNetworking.locked()) return;
+        if (StackLimitConfig.isRemoteSession()) {
+            StackRulesClientNetworking.send(List.of(new StackRuleEdit(Action.REMOVE_PRESET, "", pendingStackLimit)));
+        } else if (StackLimitConfig.removeCustomStackLimitPreset(pendingStackLimit)) {
             int pageCount = getPresetPageCount(createPresetEntries().size());
             presetPage = Math.max(0, Math.min(presetPage, pageCount - 1));
             rebuildWidgets();

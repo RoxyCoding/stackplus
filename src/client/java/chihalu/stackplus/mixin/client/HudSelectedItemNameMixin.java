@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -22,7 +21,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 public class HudSelectedItemNameMixin {
     private static final int STACKPLUS_SELECTED_ITEM_NAME_TICKS = 40;
-    private static final int STACKPLUS_BELOW_LINE_OFFSET = 24;
+    // 体力や経験値、プレイヤー位置表示バーより上に、アイテム名と個数の2行を確保する。
+    private static final int STACKPLUS_COUNT_BOTTOM = 48;
+    private static final int STACKPLUS_LINE_HEIGHT = 11;
 
     @Shadow
     private ItemStack lastToolHighlight;
@@ -31,8 +32,6 @@ public class HudSelectedItemNameMixin {
     private int toolHighlightTimer;
 
     private ItemStack stackplus$lastSelectedStack = ItemStack.EMPTY;
-    private int stackplus$lastSelectedStackCount = -1;
-
 
     @Inject(method = "extractSelectedItemName", at = @At("HEAD"))
     private void stackplus$keepSelectedItemCountVisible(GuiGraphicsExtractor graphics, CallbackInfo callbackInfo) {
@@ -40,25 +39,33 @@ public class HudSelectedItemNameMixin {
         StackLimitConfig.SelectedItemCountMode selectedItemCountMode = StackLimitConfig.getSelectedItemCountMode();
         if (!selectedItemCountMode.appendsCountToItemName()) {
             stackplus$lastSelectedStack = ItemStack.EMPTY;
-            stackplus$lastSelectedStackCount = -1;
             return;
         }
 
         if (lastToolHighlight.isEmpty()) {
             stackplus$lastSelectedStack = ItemStack.EMPTY;
-            stackplus$lastSelectedStackCount = -1;
             return;
         }
 
         boolean changedSelectedStack = !ItemStack.isSameItemSameComponents(lastToolHighlight, stackplus$lastSelectedStack);
         stackplus$lastSelectedStack = lastToolHighlight;
-        stackplus$lastSelectedStackCount = lastToolHighlight.getCount();
 
         if (changedSelectedStack && lastToolHighlight.getCount() > 1) {
             toolHighlightTimer = Math.max(toolHighlightTimer, STACKPLUS_SELECTED_ITEM_NAME_TICKS);
             return;
         }
 
+    }
+
+    @ModifyArg(method = "extractSelectedItemName",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;textWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V"),
+            index = 3)
+    private int stackplus$makeRoomForCount(int y) {
+        if (stackplus$lastSelectedStack.getCount() <= 1) {
+            return y;
+        }
+        int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        return Math.min(y, height - STACKPLUS_COUNT_BOTTOM - STACKPLUS_LINE_HEIGHT);
     }
 
     @Inject(method = "extractSelectedItemName", at = @At("TAIL"))
@@ -73,12 +80,8 @@ public class HudSelectedItemNameMixin {
         }
 
         Minecraft client = Minecraft.getInstance();
-        int screenWidth = client.getWindow().getGuiScaledWidth();
-        int y = client.getWindow().getGuiScaledHeight() - 59 + STACKPLUS_BELOW_LINE_OFFSET;
-        if (client.gameMode != null && !client.gameMode.getPlayerMode().isCreative()) {
-            y -= 13;
-            
-        }
+        int screenWidth = graphics.guiWidth();
+        int y = graphics.guiHeight() - STACKPLUS_COUNT_BOTTOM;
 
         int alpha = mode.keepsVisible() ? 255 : (toolHighlightTimer > 15 ? 255 : toolHighlightTimer * 17);
         if (alpha < 0) alpha = 0;

@@ -1,6 +1,9 @@
 package chihalu.stackplus.modmenu;
 
 import chihalu.stackplus.StackLimitConfig;
+import chihalu.stackplus.StackRuleEdit;
+import chihalu.stackplus.StackRuleEdit.Action;
+import chihalu.stackplus.network.StackRulesClientNetworking;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,7 +39,7 @@ public final class StackPlusItemSelection {
 
     public static void start(Screen parent, int itemStackLimit) {
         Minecraft client = Minecraft.getInstance();
-        if (StackLimitConfig.isRemoteSession()) {
+        if (StackRulesClientNetworking.locked()) {
             return;
         }
         client.setScreenAndShow(new ItemSelectionScreen(parent, itemStackLimit));
@@ -67,7 +70,25 @@ public final class StackPlusItemSelection {
         private static final int[] LIMIT_PRESETS = {64, 999, 1_000, 10_000, 32_767, 1_000_000};
 
         private final Screen parent;
-        private final int initialStackLimit;
+        private final boolean remote = StackLimitConfig.isRemoteSession();
+        private long revision = StackRulesClientNetworking.revision();
+
+        @Override
+        public void tick() {
+            super.tick();
+            if (StackRulesClientNetworking.locked() || remote != StackLimitConfig.isRemoteSession()) {
+                onClose();
+            } else if (revision != StackRulesClientNetworking.revision()) {
+                revision = StackRulesClientNetworking.revision();
+                initialStackLimit = StackLimitConfig.getStackLimit();
+                if (configuredOnly) filterItems();
+                if (activeEntry != null && !pendingLimits.containsKey(activeEntry)) {
+                    showSelectedLimit();
+                }
+                updateStackingForbiddenButton();
+            }
+        }
+        private int initialStackLimit;
         private final boolean stackLimitPresetsVisible;
         private final boolean requiresWorldOrder;
         private final List<Entry> allItems;
@@ -237,7 +258,8 @@ public final class StackPlusItemSelection {
             graphics.fill(getRightLeft(), 6, getRightRight(), this.height - 6, PANEL_COLOR);
             graphics.outline(getRightLeft(), 6, getRightWidth(), this.height - 12, PANEL_BORDER_COLOR);
             drawCenteredText(graphics, Component.translatable("screen.stackplus.item_selection.selected_title"), getLeftPanelLeft() + getLeftPanelWidth() / 2, 18, 0xFFFFFFFF);
-            drawCenteredText(graphics, this.title, getRightLeft() + getRightWidth() / 2, 10, 0xFFFFFFFF);
+            drawCenteredText(graphics, remote ? Component.translatable("stackplus.edit.title") : this.title,
+                    getRightLeft() + getRightWidth() / 2, 10, remote ? 0xFFFFCC55 : 0xFFFFFFFF);
             if (isCreativeOrderUnavailable()) {
                 drawCenteredText(graphics, Component.translatable("screen.stackplus.item_selection.world_required"),
                         getRightLeft() + getRightWidth() / 2, this.height / 2 - 5, 0xFFFFFFFF);
@@ -309,7 +331,7 @@ public final class StackPlusItemSelection {
         private void selectEntry(Entry entry) {
             if (!hasShiftDown() && selectedEntries.size() > 1 && selectedEntries.contains(entry)) {
                 activeEntry = entry;
-                setPendingLimit(getPendingLimit(entry), true);
+                showSelectedLimit();
                 updateStackingForbiddenButton();
                 return;
             }
@@ -328,7 +350,7 @@ public final class StackPlusItemSelection {
                 return;
             }
             activeEntry = entry;
-            setPendingLimit(getPendingLimit(entry), true);
+            showSelectedLimit();
             updateStackingForbiddenButton();
         }
 
@@ -365,28 +387,44 @@ public final class StackPlusItemSelection {
                     || id.contains("leggings") || id.contains("boots") || id.contains("elytra");
         }
 
+        private StackRuleEdit editFor(Entry entry) {
+            int limit = getPendingLimit(entry);
+            boolean damageable = isPotentiallyDamageable(entry);
+            boolean reset = limit == StackLimitConfig.getDefaultStackLimit(entry.stack(), initialStackLimit);
+            Action action = isStackingForbidden(entry)
+                    ? (damageable && reset ? Action.RESET : Action.FORBID)
+                    : (!damageable && reset ? Action.RESET : Action.SET);
+            return new StackRuleEdit(action, StackLimitConfig.editKey(entry.stack(), damageable || action != Action.SET), limit);
+        }
+
         private void saveSelectedItemNow() {
-            selectedEntries.forEach(entry -> {
-                int limit = getPendingLimit(entry);
-                boolean forbidden = isStackingForbidden(entry);
-                if (forbidden) {
-                    if (isPotentiallyDamageable(entry)
-                            && limit == StackLimitConfig.getDefaultStackLimit(entry.stack(), initialStackLimit)) {
-                        StackLimitConfig.removeItemStackLimit(entry.item());
-                    } else {
-                        StackLimitConfig.setItemStackingForbidden(entry.item(), true);
-                    }
-                } else {
+            if (StackRulesClientNetworking.locked() || remote != StackLimitConfig.isRemoteSession()) return;
+            if (remote) {
+                StackRulesClientNetworking.send(selectedEntries.stream().map(this::editFor).toList());
+            } else {
+                selectedEntries.forEach(this::saveLocalEntry);
+            }
+            finishSave();
+        }
+
+        private void saveLocalEntry(Entry entry) {
+            var edit = editFor(entry);
+            switch (edit.action()) {
+                case RESET -> StackLimitConfig.removeItemStackLimit(entry.item());
+                case FORBID -> StackLimitConfig.setItemStackingForbidden(entry.item(), true);
+                case SET -> {
                     StackLimitConfig.setItemStackingForbidden(entry.item(), false);
                     if (isPotentiallyDamageable(entry)) {
-                        StackLimitConfig.saveItemStackLimit(entry.item(), limit);
-                    } else if (limit == StackLimitConfig.getDefaultStackLimit(entry.stack(), initialStackLimit)) {
-                        StackLimitConfig.removeItemStackLimit(entry.item());
+                        StackLimitConfig.saveItemStackLimit(entry.item(), edit.value());
                     } else {
-                        StackLimitConfig.saveStackVariantLimits(List.of(entry.stack()), limit);
+                        StackLimitConfig.saveStackVariantLimits(List.of(entry.stack()), edit.value());
                     }
                 }
-            });
+                default -> throw new IllegalStateException("Unexpected item action");
+            }
+        }
+
+        private void finishSave() {
             pendingLimits.clear();
             pendingAllowedEntries.removeAll(selectedEntries);
             pendingForbiddenEntries.removeAll(selectedEntries);
@@ -400,7 +438,7 @@ public final class StackPlusItemSelection {
                     limitInput.setValue("");
                     updatingLimitInput = false;
                 } else {
-                    setPendingLimit(getPendingLimit(activeEntry), true);
+                    showSelectedLimit();
                 }
                 filterItems();
             }
@@ -412,7 +450,13 @@ public final class StackPlusItemSelection {
                 return;
             }
 
-            StackLimitConfig.removeItemStackLimits(selectedEntries.stream().map(Entry::item).toList());
+            if (StackRulesClientNetworking.locked() || remote != StackLimitConfig.isRemoteSession()) return;
+            if (remote) {
+                StackRulesClientNetworking.send(selectedEntries.stream().map(entry ->
+                        new StackRuleEdit(Action.RESET, StackLimitConfig.editKey(entry.stack(), true), 1)).toList());
+            } else {
+                StackLimitConfig.removeItemStackLimits(selectedEntries.stream().map(Entry::item).toList());
+            }
             pendingLimits.clear();
             pendingAllowedEntries.removeAll(selectedEntries);
             pendingForbiddenEntries.removeAll(selectedEntries);
@@ -426,7 +470,8 @@ public final class StackPlusItemSelection {
                 filterItems();
                 return;
             }
-            setPendingLimit(getResetStackLimit(getDisplayedSelectedEntry()), true);
+            pendingLimit = getResetStackLimit(getDisplayedSelectedEntry());
+            setLimitInputText(pendingLimit);
             updateStackingForbiddenButton();
         }
 
@@ -533,8 +578,13 @@ public final class StackPlusItemSelection {
             List<Entry> entries = new ArrayList<>(selectedEntries);
             int currentIndex = activeEntry == null ? -1 : entries.indexOf(activeEntry);
             activeEntry = entries.get((currentIndex + direction + entries.size()) % entries.size());
-            setPendingLimit(getPendingLimit(activeEntry), true);
+            showSelectedLimit();
             updateStackingForbiddenButton();
+        }
+
+        private void showSelectedLimit() {
+            pendingLimit = getPendingLimit(activeEntry);
+            setLimitInputText(pendingLimit);
         }
 
         private void setPendingLimit(int value, boolean updateInput) {

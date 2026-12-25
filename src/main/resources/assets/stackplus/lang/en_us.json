@@ -1,4 +1,9 @@
 {
+  "stackplus.edit.title": "Editing server settings",
+  "stackplus.edit.saved": "Server settings saved.",
+  "stackplus.edit.denied": "Operator permission required.",
+  "stackplus.edit.failed": "Server settings were not saved. Check the server log.",
+  "stackplus.edit.large": "Too many changes. Select fewer items.",
   "command.stackplus.server": "Dedicated server",
   "command.stackplus.lan": "LAN host",
   "command.stackplus.local": "Singleplayer",

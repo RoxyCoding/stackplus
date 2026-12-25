@@ -18,6 +18,29 @@ final class StackRuleSessionTest {
         StackRules server = new StackRules(256, Map.of("minecraft:dirt", 32), Map.of("minecraft:potion#AQ", 8),
                 Set.of("minecraft:ender_pearl"), Set.of("minecraft:stone"));
 
+        var result = StackRuleEdit.apply(server, java.util.List.of(64), java.util.List.of(
+                new StackRuleEdit(StackRuleEdit.Action.LIMIT, "", 512),
+                new StackRuleEdit(StackRuleEdit.Action.ADD_PRESET, "", 123),
+                new StackRuleEdit(StackRuleEdit.Action.REMOVE_PRESET, "", 64),
+                new StackRuleEdit(StackRuleEdit.Action.SET, "minecraft:stone", 90),
+                new StackRuleEdit(StackRuleEdit.Action.RESET, "minecraft:potion", 1),
+                new StackRuleEdit(StackRuleEdit.Action.FORBID, "minecraft:dirt", 1)), id -> true);
+        check(512, result.rules().stackLimit());
+        check(90, result.rules().itemStackLimits().get("minecraft:stone"));
+        check(Set.of("minecraft:dirt"), result.rules().forbiddenStackableItems());
+        check(java.util.List.of(123), result.presets());
+        check(Map.of(), result.rules().stackVariantLimits());
+        for (var bad : java.util.List.of(new StackRuleEdit(StackRuleEdit.Action.SET, "minecraft:stone", 0),
+                new StackRuleEdit(StackRuleEdit.Action.SET, "unknown:item", 10),
+                new StackRuleEdit(StackRuleEdit.Action.SET, "minecraft:stone#?", 10))) {
+            try {
+                StackRuleEdit.apply(server, java.util.List.of(), java.util.List.of(bad), "minecraft:stone"::equals);
+                throw new AssertionError("Invalid edit accepted");
+            } catch (IllegalArgumentException expected) {
+                check(256, server.stackLimit());
+            }
+        }
+
         StackRuleSession host = new StackRuleSession(server);
         StackRuleSession first = new StackRuleSession(local);
         StackRuleSession second = new StackRuleSession(local);

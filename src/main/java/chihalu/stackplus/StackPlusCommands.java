@@ -10,7 +10,7 @@ import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permissions;
 
-final class StackPlusCommands {
+public final class StackPlusCommands {
     private StackPlusCommands() {
     }
 
@@ -48,17 +48,24 @@ final class StackPlusCommands {
             return server.isDedicatedServer() && source.getEntity() == null
                     && source.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
         }
-        if (!server.isDedicatedServer() && !server.isPublished()) {
-            return server.isSingleplayerOwner(player.nameAndId());
-        }
-        return server.getPlayerList().isOp(player.nameAndId());
+        return canManage(server, player.nameAndId());
+    }
+
+    public static boolean canManage(net.minecraft.server.MinecraftServer server,
+                                    net.minecraft.server.players.NameAndId player) {
+        return isMultiplayer(server) ? server.getPlayerList().isOp(player) : server.isSingleplayerOwner(player);
+    }
+
+    private static boolean isMultiplayer(net.minecraft.server.MinecraftServer server) {
+        // ローカル接続など、LAN 公開フラグが立たない場合でも参加者がいれば OP を必須にする。
+        return server.isDedicatedServer() || server.isPublished() || server.getPlayerList().getPlayerCount() > 1;
     }
 
     private static int info(CommandSourceStack source) {
         var server = source.getServer();
         Component origin = server.isDedicatedServer()
                 ? Component.translatableWithFallback("command.stackplus.server", "Dedicated server")
-                : server.isPublished() ? Component.translatableWithFallback("command.stackplus.lan", "LAN host")
+                : isMultiplayer(server) ? Component.translatableWithFallback("command.stackplus.lan", "LAN host")
                 : Component.translatableWithFallback("command.stackplus.local", "Singleplayer");
         int limit = StackLimitConfig.getStackLimit();
         source.sendSuccess(() -> Component.translatableWithFallback("command.stackplus.info",

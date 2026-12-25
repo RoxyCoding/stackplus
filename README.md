@@ -21,6 +21,8 @@ Damageable equipment, including tools, weapons, armor, and shields, follows vani
 
 ## Configuration
 
+For Minecraft 26.4 and 26.4.1, install the same `stackplus-26.4.x-3.2.0.jar` from [GitHub Releases](https://github.com/RoxyCoding/stackplus/releases/tag/3.2.0). Remove any older StackPlus JAR from the mods folder first.
+
 Install [Mod Menu](https://modrinth.com/mod/modmenu) on the client to configure singleplayer stack limits, presets, item rules, and display preferences.
 
 Snapshot versions can run without Mod Menu. The default stack limit is **1,000**.

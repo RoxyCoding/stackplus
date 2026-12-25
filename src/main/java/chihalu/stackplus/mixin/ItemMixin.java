@@ -18,6 +18,9 @@ public class ItemMixin {
      */
     @Inject(method = "getDefaultMaxStackSize", at = @At("RETURN"), cancellable = true)
     private void customMaxCount(CallbackInfoReturnable<Integer> cir) {
+        if (!StackLimitConfig.areStackRulesEnabled()) {
+            return;
+        }
         cir.setReturnValue(StackLimitConfig.getAdjustedStackLimit((Item) (Object) this, cir.getReturnValue()));
     }
 }

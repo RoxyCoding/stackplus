@@ -1,5 +1,6 @@
 package chihalu.stackplus.mixin.compat;
 
+import chihalu.stackplus.StackLimitConfig;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +17,7 @@ public abstract class IronFurnacesFuelSlotMixin {
     @Inject(method = "getMaxStackSize(Lnet/minecraft/world/item/ItemStack;)I", at = @At("HEAD"),
             cancellable = true, require = 0, remap = true)
     private void stackplus$limitContainerFuel(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
-        if (stack.get(DataComponents.USE_REMAINDER) != null) {
+        if (StackLimitConfig.areStackRulesEnabled() && stack.get(DataComponents.USE_REMAINDER) != null) {
             cir.setReturnValue(1);
         }
     }

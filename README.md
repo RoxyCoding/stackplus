@@ -25,13 +25,15 @@ Install [Mod Menu](https://modrinth.com/mod/modmenu) on the client to configure 
 
 Snapshot versions can run without Mod Menu. The default stack limit is **1,000**.
 
-### Dedicated servers
+### Dedicated servers and LAN
 
-Install StackPlus on both the server and each client. On startup, StackPlus creates `config/stackplus.properties` if it is missing. Existing settings are preserved.
+Install the **same StackPlus version** on the server or LAN host and every client. A missing or mismatched client version prevents joining. On a server without StackPlus, your local stack rules stay disabled until you disconnect.
+
+On startup, StackPlus creates `config/stackplus.properties` if it is missing. Existing settings are preserved.
 
 To change the default limit of 1,000 items, stop the server, edit `stackLimit` in that file, then restart the server. For example, set `stackLimit=256` for a limit of 256 items.
 
-Players receive the server's stack limits and item rules when they join. These rules are read-only in Mod Menu while connected. Display preferences remain local to each client.
+Players receive the server's stack limits and item rules when they join. A LAN host can also change these rules in Mod Menu while the world is open. Connected players receive the changes automatically. Only the host can edit the rules. Display preferences remain local to each client.
 
 ## In Game
 

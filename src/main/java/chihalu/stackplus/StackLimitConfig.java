@@ -13,8 +13,6 @@ import net.minecraft.world.item.MinecartItem;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.StringReader;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -40,7 +38,6 @@ public class StackLimitConfig {
     public static final int MAX_STACK_LIMIT = 1_000_000_000;
     public static final int MAX_CUSTOM_STACK_LIMIT_PRESETS = 4;
     private static final String CONFIG_FILE_NAME = "stackplus.properties";
-    private static final String STACK_LIMIT_KEY = "stackLimit";
     private static final String DISPLAY_MODE_KEY = "displayMode";
     private static final String SLOT_COUNT_FONT_KEY = "slotCountFont";
     private static final String SELECTED_ITEM_COUNT_FONT_KEY = "selectedItemCountFont";
@@ -54,15 +51,12 @@ public class StackLimitConfig {
     private static final String STACK_LIMIT_PRESETS_VISIBLE_KEY = "stackLimitPresetsVisible";
     private static final String CUSTOM_STACK_LIMIT_PRESETS_KEY = "customStackLimitPresets";
     private static final String LAST_NOTIFIED_RELEASE_KEY_PREFIX = "lastNotifiedReleaseVersion.";
-    private static final String ITEM_LIMIT_KEY_PREFIX = "item.";
-    private static final String STACK_LIMIT_KEY_PREFIX = "stack.";
-    private static final String FORCED_ITEM_KEY_PREFIX = "force.";
-    private static final String FORBIDDEN_ITEM_KEY_PREFIX = "forbid.item.";
     private static final String SELECTED_ITEM_COUNT_COLOR_KEY = "selectedItemCountColor";
     private static final String DURABILITY_WARNING_SUPPRESSED_KEY = "durabilityWarningSuppressed";
     private static final NumberFormat NUMBER_FORMAT = NumberFormat.getIntegerInstance(Locale.US);
     private static final ConfigValues LOADED_CONFIG = loadConfig();
-    private static int stackLimit = LOADED_CONFIG.stackLimit();
+    private static final StackRuleSession SESSION = new StackRuleSession(LOADED_CONFIG.rules());
+    private static int stackLimit = LOADED_CONFIG.rules().stackLimit();
     private static DisplayMode displayMode = LOADED_CONFIG.displayMode();
     private static CountFont slotCountFont = LOADED_CONFIG.slotCountFont();
     private static CountFont selectedItemCountFont = LOADED_CONFIG.selectedItemCountFont();
@@ -76,14 +70,11 @@ public class StackLimitConfig {
     private static boolean updateNotificationsEnabled = LOADED_CONFIG.updateNotificationsEnabled();
     private static boolean stackLimitPresetsVisible = LOADED_CONFIG.stackLimitPresetsVisible();
     private static final List<Integer> customStackLimitPresets = new ArrayList<>(LOADED_CONFIG.customStackLimitPresets());
-    private static final Map<String, Integer> itemStackLimits = new LinkedHashMap<>(LOADED_CONFIG.itemStackLimits());
-    private static final Map<String, Integer> stackVariantLimits = new LinkedHashMap<>(LOADED_CONFIG.stackVariantLimits());
-    private static final Set<String> forcedStackableItems = new LinkedHashSet<>(LOADED_CONFIG.forcedStackableItems());
-    private static final Set<String> forbiddenStackableItems = new LinkedHashSet<>(LOADED_CONFIG.forbiddenStackableItems());
+    private static final Map<String, Integer> itemStackLimits = new LinkedHashMap<>(LOADED_CONFIG.rules().itemStackLimits());
+    private static final Map<String, Integer> stackVariantLimits = new LinkedHashMap<>(LOADED_CONFIG.rules().stackVariantLimits());
+    private static final Set<String> forcedStackableItems = new LinkedHashSet<>(LOADED_CONFIG.rules().forcedStackableItems());
+    private static final Set<String> forbiddenStackableItems = new LinkedHashSet<>(LOADED_CONFIG.rules().forbiddenStackableItems());
     private static final Map<String, String> lastNotifiedReleaseVersions = new LinkedHashMap<>(LOADED_CONFIG.lastNotifiedReleaseVersions());
-    private static volatile boolean serverRulesActive;
-    private static volatile boolean remoteSession;
-    private static String localStackRules;
 
     public enum DisplayMode {
         COMPACT("compact"),
@@ -249,91 +240,48 @@ public class StackLimitConfig {
     }
 
     public static int getStackLimit() {
-        return stackLimit;
+        StackRules rules = SESSION.active();
+        return rules == null ? SESSION.local().stackLimit() : rules.stackLimit();
     }
 
-    public static synchronized String exportStackRules() {
-        Properties properties = new Properties();
-        properties.setProperty(STACK_LIMIT_KEY, String.valueOf(stackLimit));
-        itemStackLimits.forEach((itemId, itemLimit) -> properties.setProperty(ITEM_LIMIT_KEY_PREFIX + itemId, String.valueOf(itemLimit)));
-        stackVariantLimits.forEach((key, limit) -> properties.setProperty(STACK_LIMIT_KEY_PREFIX + key, String.valueOf(limit)));
-        forcedStackableItems.forEach(itemId -> properties.setProperty(FORCED_ITEM_KEY_PREFIX + itemId, "true"));
-        forbiddenStackableItems.forEach(itemId -> properties.setProperty(FORBIDDEN_ITEM_KEY_PREFIX + itemId, "true"));
-        StringWriter writer = new StringWriter();
-        try {
-            properties.store(writer, null);
-        } catch (IOException exception) {
-            throw new IllegalStateException("StackPlus rules could not be serialized", exception);
-        }
-        return writer.toString();
+    public static String exportStackRules() {
+        return SESSION.local().encode();
     }
 
-    public static synchronized void applyServerStackRules(String serializedRules) {
-        if (!serverRulesActive) {
-            localStackRules = exportStackRules();
-        }
-        applyStackRules(serializedRules);
-        serverRulesActive = true;
+    public static String pollStackRulesUpdate() {
+        StackRules update = SESSION.pollBroadcast();
+        return update == null ? null : update.encode();
     }
 
-    public static synchronized void restoreLocalStackRules() {
-        if (!serverRulesActive) {
-            return;
-        }
-        applyStackRules(localStackRules);
-        localStackRules = null;
-        serverRulesActive = false;
+    public static void applyServerStackRules(String serializedRules) {
+        SESSION.acceptServerRules(StackRules.decode(serializedRules));
     }
 
     public static boolean areServerRulesActive() {
-        return serverRulesActive;
+        return SESSION.isRemote() && areStackRulesEnabled();
+    }
+
+    public static boolean isRemoteSession() {
+        return SESSION.isRemote();
     }
 
     public static void beginRemoteSession() {
-        remoteSession = true;
+        SESSION.beginRemoteSession();
     }
 
-    public static synchronized void endRemoteSession() {
-        remoteSession = false;
-        restoreLocalStackRules();
+    public static void endRemoteSession() {
+        SESSION.endRemoteSession();
     }
 
     public static boolean areStackRulesEnabled() {
-        return !remoteSession || serverRulesActive;
-    }
-
-    private static void applyStackRules(String serializedRules) {
-        Properties properties = readStackRules(serializedRules);
-        try {
-            stackLimit = clampStackLimit(Integer.parseInt(properties.getProperty(STACK_LIMIT_KEY, String.valueOf(DEFAULT_STACK_LIMIT))));
-            itemStackLimits.clear();
-            itemStackLimits.putAll(loadItemStackLimits(properties));
-            stackVariantLimits.clear();
-            stackVariantLimits.putAll(loadStackVariantLimits(properties));
-            forcedStackableItems.clear();
-            forcedStackableItems.addAll(loadForcedStackableItems(properties));
-            forbiddenStackableItems.clear();
-            forbiddenStackableItems.addAll(StackRuleConfigSupport.loadEnabledRuleIds(properties, FORBIDDEN_ITEM_KEY_PREFIX));
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("Invalid StackPlus server rules", exception);
-        }
-    }
-
-    private static Properties readStackRules(String serializedRules) {
-        Properties properties = new Properties();
-        try {
-            properties.load(new StringReader(serializedRules == null ? "" : serializedRules));
-            return properties;
-        } catch (IOException exception) {
-            throw new IllegalArgumentException("Invalid StackPlus server rules", exception);
-        }
+        return SESSION.active() != null;
     }
 
     public static void setStackLimit(int value) {
-        if (serverRulesActive) {
-            return;
+        if (!SESSION.isRemote() && stackLimit != clampStackLimit(value)) {
+            stackLimit = clampStackLimit(value);
+            publishLocalRules();
         }
-        stackLimit = clampStackLimit(value);
     }
 
     public static DisplayMode getDisplayMode() {
@@ -492,34 +440,34 @@ public class StackLimitConfig {
     }
 
     public static void saveItemStackLimit(Item item, int value) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         applyItemStackLimit(item, clampStackLimit(value));
-        saveConfig();
+        saveStackRules();
     }
 
     public static void saveItemStackLimit(ItemStack stack, int value) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         applyItemStackLimit(stack, clampStackLimit(value));
-        saveConfig();
+        saveStackRules();
     }
 
     public static void saveItemStackLimits(Collection<Item> items, int value) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         int clampedValue = clampStackLimit(value);
         for (Item item : items) {
             applyItemStackLimit(item, clampedValue);
         }
-        saveConfig();
+        saveStackRules();
     }
 
     public static void saveStackVariantLimits(Collection<ItemStack> stacks, int value) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         int clampedValue = clampStackLimit(value);
@@ -530,7 +478,7 @@ public class StackLimitConfig {
             }
             applyItemStackLimit(stack, clampedValue);
         }
-        saveConfig();
+        saveStackRules();
     }
 
     /** 設定を持たない状態での、このアイテムの既定スタック数を返します。 */
@@ -540,7 +488,7 @@ public class StackLimitConfig {
 
     /** アイテム単位の明示的なスタック禁止を保存します。 */
     public static void setItemStackingForbidden(Item item, boolean forbidden) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         String itemId = getItemId(item);
@@ -549,11 +497,11 @@ public class StackLimitConfig {
         } else {
             forbiddenStackableItems.remove(itemId);
         }
-        saveConfig();
+        saveStackRules();
     }
 
     public static void removeItemStackLimit(Item item) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         String itemId = getItemId(item);
@@ -561,11 +509,11 @@ public class StackLimitConfig {
         removeStackVariantLimits(itemId);
         forcedStackableItems.remove(itemId);
         forbiddenStackableItems.remove(itemId);
-        saveConfig();
+        saveStackRules();
     }
 
     public static void removeItemStackLimit(ItemStack stack) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         String stackVariantKey = getStackVariantKey(stack);
@@ -576,11 +524,11 @@ public class StackLimitConfig {
 
         stackVariantLimits.remove(stackVariantKey);
         forbiddenStackableItems.remove(getItemId(stack.getItem()));
-        saveConfig();
+        saveStackRules();
     }
 
     public static void removeItemStackLimits(Collection<Item> items) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         for (Item item : items) {
@@ -590,11 +538,11 @@ public class StackLimitConfig {
             forcedStackableItems.remove(itemId);
             forbiddenStackableItems.remove(itemId);
         }
-        saveConfig();
+        saveStackRules();
     }
 
     public static void removeStackVariantLimits(Collection<ItemStack> stacks) {
-        if (serverRulesActive) {
+        if (SESSION.isRemote()) {
             return;
         }
         for (ItemStack stack : stacks) {
@@ -609,23 +557,25 @@ public class StackLimitConfig {
                 stackVariantLimits.remove(stackVariantKey);
             }
         }
-        saveConfig();
+        saveStackRules();
     }
 
     /** 個別設定（アイテム・バリアント・禁止）の有無を一覧絞り込み用に返します。 */
     public static boolean hasConfiguredStackLimit(ItemStack stack) {
-        if (stack.isEmpty()) {
+        StackRules rules = SESSION.active();
+        if (rules == null || stack.isEmpty()) {
             return false;
         }
         String itemId = getItemId(stack.getItem());
         String stackVariantKey = getStackVariantKey(stack);
-        return forbiddenStackableItems.contains(itemId)
-                || (stackVariantKey != null && stackVariantLimits.containsKey(stackVariantKey))
-                || itemStackLimits.containsKey(itemId);
+        return rules.forbiddenStackableItems().contains(itemId)
+                || (stackVariantKey != null && rules.stackVariantLimits().containsKey(stackVariantKey))
+                || rules.itemStackLimits().containsKey(itemId);
     }
 
     public static boolean isItemStackingForbidden(Item item) {
-        return forbiddenStackableItems.contains(getItemId(item));
+        StackRules rules = SESSION.active();
+        return rules != null && rules.forbiddenStackableItems().contains(getItemId(item));
     }
 
     private static void applyItemStackLimit(Item item, int clampedValue) {
@@ -654,7 +604,7 @@ public class StackLimitConfig {
     }
 
     public static int clampStackLimit(int value) {
-        return Math.max(MIN_STACK_LIMIT, Math.min(MAX_STACK_LIMIT, value));
+        return StackRules.clamp(value);
     }
 
     public static String formatStackLimit(int value) {
@@ -662,52 +612,34 @@ public class StackLimitConfig {
     }
 
     public static int getAdjustedStackLimit(int originalLimit) {
-        if (!areStackRulesEnabled()) {
-            return originalLimit;
-        }
-        if (originalLimit <= 1) {
-            return originalLimit;
-        }
-
-        return stackLimit;
+        StackRules rules = SESSION.active();
+        return rules == null || originalLimit <= 1 ? originalLimit : rules.stackLimit();
     }
 
     public static int getAdjustedStackLimit(Item item, int originalLimit) {
-        if (!areStackRulesEnabled()) {
-            return originalLimit;
-        }
-        if (isItemStackingForbidden(item)) {
-            return 1;
-        }
-        if (!canApplyConfiguredStackLimit(item, originalLimit)) {
-            return originalLimit;
-        }
-
-        Integer itemLimit = itemStackLimits.get(getItemId(item));
-        if (itemLimit != null) {
-            return itemLimit;
-        }
-
-        if (isForcedStackableItem(item)) {
-            return stackLimit;
-        }
-
-        return originalLimit <= 1 && !new ItemStack(item).isDamageableItem()
-                ? stackLimit
-                : getAdjustedStackLimit(originalLimit);
+        StackRules rules = SESSION.active();
+        return rules == null ? originalLimit : itemLimit(rules, item, originalLimit);
     }
 
-    private static boolean canApplyConfiguredStackLimit(Item item, int originalLimit) {
-        return originalLimit > 1
-                || !new ItemStack(item).isDamageableItem()
-                || itemStackLimits.containsKey(getItemId(item))
-                || isForcedStackableItem(item);
+    private static int itemLimit(StackRules rules, Item item, int originalLimit) {
+        String id = getItemId(item);
+        if (rules.forbiddenStackableItems().contains(id)) {
+            return 1;
+        }
+        Integer limit = rules.itemStackLimits().get(id);
+        if (limit != null) {
+            return limit;
+        }
+        if (originalLimit <= 1 && !rules.forcedStackableItems().contains(id) && new ItemStack(item).isDamageableItem()) {
+            return originalLimit;
+        }
+        return rules.stackLimit();
     }
 
     public static int getAdjustedStackLimit(ItemStack stack, int originalLimit) {
-        int adjustedLimit = getSafeStackCountLimit(stack, originalLimit);
-        return StackLimitMath.effectiveStackLimit(
-                areStackRulesEnabled(), originalLimit, adjustedLimit, stack.getCount());
+        StackRules rules = SESSION.active();
+        int adjusted = rules == null ? originalLimit : safeLimit(rules, stack, originalLimit);
+        return StackLimitMath.effectiveStackLimit(rules != null, originalLimit, adjusted, stack.getCount());
     }
 
     public static int getSafeStackCountLimit(ItemStack stack) {
@@ -715,35 +647,35 @@ public class StackLimitConfig {
     }
 
     public static int getSafeStackCountLimit(ItemStack stack, int originalLimit) {
-        if (!areStackRulesEnabled()) {
-            return originalLimit;
-        }
+        StackRules rules = SESSION.active();
+        return rules == null ? originalLimit : safeLimit(rules, stack, originalLimit);
+    }
+
+    private static int safeLimit(StackRules rules, ItemStack stack, int originalLimit) {
         if (stack.isEmpty()) {
             return originalLimit;
         }
-
-        String stackVariantKey = getStackVariantKey(stack);
-        if (stackVariantKey != null) {
-            Integer stackVariantLimit = stackVariantLimits.get(stackVariantKey);
-            if (stackVariantLimit != null) {
-                return clampStackLimit(stackVariantLimit);
-            }
-
-            Integer itemLimit = itemStackLimits.get(getItemId(stack.getItem()));
-            if (itemLimit != null) {
-                return clampStackLimit(itemLimit);
-            }
-            if (isItemStackingForbidden(stack.getItem())) {
-                return 1;
-            }
-            return stack.isDamageableItem() ? originalLimit : clampStackLimit(stackLimit);
+        String variant = getStackVariantKey(stack);
+        if (variant == null) {
+            return clampStackLimit(itemLimit(rules, stack.getItem(), originalLimit));
         }
-
-        return clampStackLimit(getAdjustedStackLimit(stack.getItem(), originalLimit));
+        String id = getItemId(stack.getItem());
+        Integer variantLimit = rules.stackVariantLimits().get(variant);
+        if (variantLimit != null) {
+            return variantLimit;
+        }
+        Integer itemLimit = rules.itemStackLimits().get(id);
+        if (itemLimit != null) {
+            return itemLimit;
+        }
+        if (rules.forbiddenStackableItems().contains(id)) {
+            return 1;
+        }
+        return stack.isDamageableItem() ? originalLimit : rules.stackLimit();
     }
 
     public static ItemStack clampStackCount(ItemStack stack) {
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() || !areStackRulesEnabled()) {
             return stack;
         }
 
@@ -763,12 +695,18 @@ public class StackLimitConfig {
         }
     }
 
+    private static void publishLocalRules() {
+        SESSION.updateLocal(new StackRules(stackLimit, itemStackLimits, stackVariantLimits,
+                forcedStackableItems, forbiddenStackableItems));
+    }
+
+    private static void saveStackRules() {
+        publishLocalRules();
+        saveConfig();
+    }
+
     private static void saveConfig(StandardOpenOption... options) {
-        Properties properties = new Properties();
-        Properties persistedStackRules = serverRulesActive ? readStackRules(localStackRules) : null;
-        properties.setProperty(STACK_LIMIT_KEY, persistedStackRules == null
-                ? String.valueOf(stackLimit)
-                : persistedStackRules.getProperty(STACK_LIMIT_KEY, String.valueOf(DEFAULT_STACK_LIMIT)));
+        Properties properties = SESSION.local().properties();
         properties.setProperty(DISPLAY_MODE_KEY, displayMode.getSerializedName());
         properties.setProperty(SLOT_COUNT_FONT_KEY, slotCountFont.getSerializedName());
         properties.setProperty(SELECTED_ITEM_COUNT_FONT_KEY, selectedItemCountFont.getSerializedName());
@@ -782,14 +720,6 @@ public class StackLimitConfig {
         properties.setProperty(UPDATE_NOTIFICATIONS_ENABLED_KEY, String.valueOf(updateNotificationsEnabled));
         properties.setProperty(STACK_LIMIT_PRESETS_VISIBLE_KEY, String.valueOf(stackLimitPresetsVisible));
         properties.setProperty(CUSTOM_STACK_LIMIT_PRESETS_KEY, serializeCustomStackLimitPresets());
-        Map<String, Integer> persistedItemLimits = persistedStackRules == null ? itemStackLimits : loadItemStackLimits(persistedStackRules);
-        Map<String, Integer> persistedVariantLimits = persistedStackRules == null ? stackVariantLimits : loadStackVariantLimits(persistedStackRules);
-        Set<String> persistedForcedItems = persistedStackRules == null ? forcedStackableItems : loadForcedStackableItems(persistedStackRules);
-        Set<String> persistedForbiddenItems = persistedStackRules == null ? forbiddenStackableItems : StackRuleConfigSupport.loadEnabledRuleIds(persistedStackRules, FORBIDDEN_ITEM_KEY_PREFIX);
-        persistedItemLimits.forEach((itemId, itemLimit) -> properties.setProperty(ITEM_LIMIT_KEY_PREFIX + itemId, String.valueOf(itemLimit)));
-        persistedVariantLimits.forEach((stackVariantKey, stackVariantLimit) -> properties.setProperty(STACK_LIMIT_KEY_PREFIX + stackVariantKey, String.valueOf(stackVariantLimit)));
-        persistedForcedItems.forEach(itemId -> properties.setProperty(FORCED_ITEM_KEY_PREFIX + itemId, "true"));
-        persistedForbiddenItems.forEach(itemId -> properties.setProperty(FORBIDDEN_ITEM_KEY_PREFIX + itemId, "true"));
         lastNotifiedReleaseVersions.forEach((gameVersion, releaseVersion) ->
                 properties.setProperty(LAST_NOTIFIED_RELEASE_KEY_PREFIX + gameVersion, releaseVersion));
 
@@ -802,20 +732,6 @@ public class StackLimitConfig {
         } catch (IOException exception) {
             StackPlus.LOGGER.warn("StackPlus 設定ファイルの保存に失敗しました: {}", configPath, exception);
         }
-    }
-
-    private static boolean isForcedStackableItem(Item item) {
-        return forcedStackableItems.contains(getItemId(item));
-    }
-
-    /**
-     * DataComponents と instanceof でバニラの非スタックアイテムを正確に判定します。
-     * ユーザーが明示的に有効化したアイテム（forcedStackableItems）も含みます。
-     * パス文字列の endsWith/startsWith による誤ヒットを防ぎます。
-     */
-    private static boolean isForcedStackableItem(ItemStack stack) {
-        return forcedStackableItems.contains(getItemId(stack.getItem()))
-                || isNaturallyUnstackable(stack);
     }
 
     /** 耐久品やバニラ固有ルールで自然にスタックできないアイテムを判定します。 */
@@ -898,7 +814,7 @@ public class StackLimitConfig {
         Properties properties = new Properties();
         try (InputStream input = Files.newInputStream(configPath)) {
             properties.load(input);
-            int loadedStackLimit = clampStackLimit(Integer.parseInt(properties.getProperty(STACK_LIMIT_KEY, String.valueOf(DEFAULT_STACK_LIMIT))));
+            StackRules loadedRules = StackRules.load(properties);
             DisplayMode loadedDisplayMode = DisplayMode.fromSerializedName(properties.getProperty(DISPLAY_MODE_KEY, DisplayMode.COMPACT.getSerializedName()));
             CountFont loadedSlotCountFont = CountFont.fromSerializedName(properties.getProperty(SLOT_COUNT_FONT_KEY, CountFont.DEFAULT.getSerializedName()));
             CountFont loadedSelectedItemCountFont = CountFont.fromSerializedName(properties.getProperty(SELECTED_ITEM_COUNT_FONT_KEY, CountFont.DEFAULT.getSerializedName()));
@@ -911,11 +827,9 @@ public class StackLimitConfig {
             boolean loadedDurabilityWarningSuppressed = Boolean.parseBoolean(properties.getProperty(DURABILITY_WARNING_SUPPRESSED_KEY, "false"));
             boolean loadedUpdateNotificationsEnabled = Boolean.parseBoolean(properties.getProperty(UPDATE_NOTIFICATIONS_ENABLED_KEY, "true"));
             boolean loadedStackLimitPresetsVisible = Boolean.parseBoolean(properties.getProperty(STACK_LIMIT_PRESETS_VISIBLE_KEY, "true"));
-            return new ConfigValues(loadedStackLimit, loadedDisplayMode, loadedSlotCountFont, loadedSelectedItemCountFont, loadedTooltipCountFont, loadedFontPriority, loadedUniformSlotCountHeight,
+            return new ConfigValues(loadedRules, loadedDisplayMode, loadedSlotCountFont, loadedSelectedItemCountFont, loadedTooltipCountFont, loadedFontPriority, loadedUniformSlotCountHeight,
                     loadedSelectedItemCountMode, loadedSelectedItemCountPosition, loadedSelectedItemCountColorRgb,
-                    loadedDurabilityWarningSuppressed, loadedUpdateNotificationsEnabled, loadedStackLimitPresetsVisible, loadCustomStackLimitPresets(properties), loadItemStackLimits(properties),
-                    loadStackVariantLimits(properties), loadForcedStackableItems(properties),
-                    StackRuleConfigSupport.loadEnabledRuleIds(properties, FORBIDDEN_ITEM_KEY_PREFIX),
+                    loadedDurabilityWarningSuppressed, loadedUpdateNotificationsEnabled, loadedStackLimitPresetsVisible, loadCustomStackLimitPresets(properties),
                     loadLastNotifiedReleaseVersions(properties));
         } catch (IOException | NumberFormatException exception) {
             StackPlus.LOGGER.warn("StackPlus 設定ファイルの読み込みに失敗しました。既定値を使用します: {}", configPath, exception);
@@ -950,28 +864,6 @@ public class StackLimitConfig {
                 }
             }
         };
-    }
-
-    private static Map<String, Integer> loadItemStackLimits(Properties properties) {
-        Map<String, Integer> loadedItemStackLimits = new LinkedHashMap<>();
-        for (String propertyName : properties.stringPropertyNames()) {
-            if (!propertyName.startsWith(ITEM_LIMIT_KEY_PREFIX)) {
-                continue;
-            }
-
-            String itemId = propertyName.substring(ITEM_LIMIT_KEY_PREFIX.length());
-            if (itemId.isBlank()) {
-                continue;
-            }
-
-            try {
-                int itemLimit = clampStackLimit(Integer.parseInt(properties.getProperty(propertyName)));
-                loadedItemStackLimits.put(itemId, itemLimit);
-            } catch (NumberFormatException exception) {
-                StackPlus.LOGGER.warn("StackPlus 設定のアイテム別上限をスキップしました: {}={}", propertyName, properties.getProperty(propertyName));
-            }
-        }
-        return loadedItemStackLimits;
     }
 
     private static List<Integer> loadCustomStackLimitPresets(Properties properties) {
@@ -1009,43 +901,6 @@ public class StackLimitConfig {
                 .orElse("");
     }
 
-    private static Set<String> loadForcedStackableItems(Properties properties) {
-        Set<String> loadedForcedItems = new LinkedHashSet<>();
-        for (String propertyName : properties.stringPropertyNames()) {
-            if (!propertyName.startsWith(FORCED_ITEM_KEY_PREFIX)) {
-                continue;
-            }
-
-            String itemId = propertyName.substring(FORCED_ITEM_KEY_PREFIX.length());
-            if (!itemId.isBlank() && Boolean.parseBoolean(properties.getProperty(propertyName))) {
-                loadedForcedItems.add(itemId);
-            }
-        }
-        return loadedForcedItems;
-    }
-
-    private static Map<String, Integer> loadStackVariantLimits(Properties properties) {
-        Map<String, Integer> loadedStackVariantLimits = new LinkedHashMap<>();
-        for (String propertyName : properties.stringPropertyNames()) {
-            if (!propertyName.startsWith(STACK_LIMIT_KEY_PREFIX)) {
-                continue;
-            }
-
-            String stackVariantKey = propertyName.substring(STACK_LIMIT_KEY_PREFIX.length());
-            if (stackVariantKey.isBlank()) {
-                continue;
-            }
-
-            try {
-                int stackVariantLimit = clampStackLimit(Integer.parseInt(properties.getProperty(propertyName)));
-                loadedStackVariantLimits.put(stackVariantKey, stackVariantLimit);
-            } catch (NumberFormatException exception) {
-                StackPlus.LOGGER.warn("StackPlus 設定の種類別上限をスキップしました: {}={}", propertyName, properties.getProperty(propertyName));
-            }
-        }
-        return loadedStackVariantLimits;
-    }
-
     private static Map<String, String> loadLastNotifiedReleaseVersions(Properties properties) {
         Map<String, String> loadedVersions = new LinkedHashMap<>();
         for (String propertyName : properties.stringPropertyNames()) {
@@ -1067,8 +922,8 @@ public class StackLimitConfig {
     }
 
     private static ConfigValues defaultConfigValues() {
-        return new ConfigValues(DEFAULT_STACK_LIMIT, DisplayMode.COMPACT, CountFont.DEFAULT, CountFont.DEFAULT, CountFont.DEFAULT, FontPriority.LOW, true, SelectedItemCountMode.ON_SWITCH,
-                SelectedItemCountPosition.BESIDE, 0xFFFFFF, false, true, true, List.of(), Map.of(), Map.of(), Set.of(), Set.of(), Map.of());
+        return new ConfigValues(StackRules.load(new Properties()), DisplayMode.COMPACT, CountFont.DEFAULT, CountFont.DEFAULT, CountFont.DEFAULT, FontPriority.LOW, true, SelectedItemCountMode.ON_SWITCH,
+                SelectedItemCountPosition.BESIDE, 0xFFFFFF, false, true, true, List.of(), Map.of());
     }
 
     private static void backupBrokenConfig(Path configPath) {
@@ -1089,7 +944,7 @@ public class StackLimitConfig {
         }
     }
 
-    private record ConfigValues(int stackLimit, DisplayMode displayMode, CountFont slotCountFont,
+    private record ConfigValues(StackRules rules, DisplayMode displayMode, CountFont slotCountFont,
                                 CountFont selectedItemCountFont, CountFont tooltipCountFont, FontPriority fontPriority,
                                 boolean uniformSlotCountHeight,
                                 SelectedItemCountMode selectedItemCountMode,
@@ -1097,8 +952,6 @@ public class StackLimitConfig {
                                 boolean durabilityWarningSuppressed,
                                 boolean updateNotificationsEnabled, boolean stackLimitPresetsVisible,
                                 List<Integer> customStackLimitPresets,
-                                Map<String, Integer> itemStackLimits, Map<String, Integer> stackVariantLimits,
-                                Set<String> forcedStackableItems, Set<String> forbiddenStackableItems,
                                 Map<String, String> lastNotifiedReleaseVersions) {
     }
 }

@@ -1,5 +1,6 @@
 package chihalu.stackplus.mixin;
 
+import chihalu.stackplus.StackLimitConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
@@ -19,6 +20,6 @@ public class ItemEntityMixin {
             require = 0
     )
     private static int stackplus$expandMergeLimit(int original) {
-        return Integer.MAX_VALUE;
+        return StackLimitConfig.areStackRulesEnabled() ? Integer.MAX_VALUE : original;
     }
 }

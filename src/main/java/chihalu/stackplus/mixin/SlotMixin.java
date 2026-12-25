@@ -18,10 +18,10 @@ public class SlotMixin {
     private static final String IRON_FURNACES_FUEL_SLOT =
             "ironfurnaces.container.slots.SlotIronFurnaceFuel";
 
-    @Inject(method = "getMaxStackSize", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getMaxStackSize()I", at = @At("RETURN"), cancellable = true)
     private void customSlotMaxCount(CallbackInfoReturnable<Integer> cir) {
         int original = cir.getReturnValue();
-        if (original <= 1) {
+        if (original <= 1 || !StackLimitConfig.areStackRulesEnabled()) {
             return;
         }
         cir.setReturnValue(Math.max(original, StackLimitConfig.getStackLimit()));
@@ -29,7 +29,7 @@ public class SlotMixin {
 
     @Inject(method = "getMaxStackSize(Lnet/minecraft/world/item/ItemStack;)I", at = @At("RETURN"), cancellable = true)
     private void customSlotMaxCountForStack(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() || !StackLimitConfig.areStackRulesEnabled()) {
             return;
         }
         if (((Object) this instanceof FurnaceFuelSlot || getClass().getName().equals(IRON_FURNACES_FUEL_SLOT))

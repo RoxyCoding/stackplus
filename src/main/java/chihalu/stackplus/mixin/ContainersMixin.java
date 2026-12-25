@@ -1,5 +1,6 @@
 package chihalu.stackplus.mixin;
 
+import chihalu.stackplus.StackLimitConfig;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -20,12 +21,12 @@ public class ContainersMixin {
 
     @Inject(method = "dropItemStack", at = @At("HEAD"), cancellable = true, require = 1)
     private static void dropLargeStackAsSingleEntity(Level level, double x, double y, double z, ItemStack stack, CallbackInfo ci) {
-        if (stack.isEmpty() || stack.getCount() <= VANILLA_MAX_STACK_SIZE) {
+        if (stack.isEmpty() || stack.getCount() <= VANILLA_MAX_STACK_SIZE || !StackLimitConfig.areStackRulesEnabled()) {
             return;
         }
 
-        ItemStack droppedStack = chihalu.stackplus.StackLimitConfig.clampStackCount(stack).copy();
-        if (spawnSingleLargeStack(level, x, y, z, droppedStack)) {
+        // 上限を下げる前のスタックも全数を移し、生成に成功した場合だけ元を空にする。
+        if (spawnSingleLargeStack(level, x, y, z, stack.copy())) {
             stack.setCount(0);
             ci.cancel();
         }

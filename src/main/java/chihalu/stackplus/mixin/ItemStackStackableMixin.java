@@ -12,6 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class ItemStackStackableMixin {
     @Inject(method = "isStackable", at = @At("RETURN"), cancellable = true)
     private void customDamageableStackable(CallbackInfoReturnable<Boolean> cir) {
+        if (!StackLimitConfig.areStackRulesEnabled()) {
+            return;
+        }
         ItemStack stack = (ItemStack) (Object) this;
         if ((!stack.isDamageableItem() || StackLimitConfig.hasConfiguredStackLimit(stack))
                 && !StackLimitConfig.isItemStackingForbidden(stack.getItem())

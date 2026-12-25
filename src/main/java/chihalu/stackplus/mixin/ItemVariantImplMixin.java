@@ -15,6 +15,9 @@ public class ItemVariantImplMixin {
     @Inject(method = "getMaxStackSize", at = @At("RETURN"), cancellable = true)
     private static void stackplus$adjustTransferStackLimit(ItemVariant variant,
                                                            CallbackInfoReturnable<Integer> cir) {
+        if (!StackLimitConfig.areStackRulesEnabled()) {
+            return;
+        }
         ItemStack stack = variant.toStack();
         cir.setReturnValue(StackLimitConfig.getAdjustedStackLimit(stack, cir.getReturnValue()));
     }

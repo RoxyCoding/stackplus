@@ -27,6 +27,7 @@
   "screen.stackplus.config.display_mode.description.compact": "Raccourcit 1000 ou plus avec K/M/B.",
   "screen.stackplus.config.existing_stack_hint": "Baisser la limite ne divise pas automatiquement les piles existantes.",
   "screen.stackplus.config.server_rules_hint": "Le serveur fixe les limites de pile et les règles par objet.",
+  "screen.stackplus.config.inactive_rules_hint": "Les limites locales ne s’appliquent pas sur ce serveur.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

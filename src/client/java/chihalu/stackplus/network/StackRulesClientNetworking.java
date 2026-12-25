@@ -6,13 +6,13 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 public final class StackRulesClientNetworking {
     public static void register() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+        ClientPlayConnectionEvents.INIT.register((handler, client) -> {
             if (!client.hasSingleplayerServer()) {
                 StackLimitConfig.beginRemoteSession();
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(StackRulesNetworking.TYPE, (payload, context) -> {
-            if (!context.client().hasSingleplayerServer()) {
+            if (StackLimitConfig.isRemoteSession() && !context.client().hasSingleplayerServer()) {
                 StackLimitConfig.applyServerStackRules(payload.rules());
             }
         });

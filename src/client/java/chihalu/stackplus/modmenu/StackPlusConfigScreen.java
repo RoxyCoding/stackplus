@@ -73,7 +73,8 @@ public class StackPlusConfigScreen extends Screen {
     };
 
     private final Screen parent;
-    private final boolean serverRulesActive;
+    private boolean rulesLocked;
+    private boolean rulesAvailable;
     private int pendingStackLimit;
     private StackLimitConfig.DisplayMode pendingDisplayMode;
     private StackLimitConfig.SelectedItemCountMode pendingSelectedItemCountMode;
@@ -94,7 +95,8 @@ public class StackPlusConfigScreen extends Screen {
     public StackPlusConfigScreen(Screen parent) {
         super(Component.translatable("screen.stackplus.config.title"));
         this.parent = parent;
-        this.serverRulesActive = StackLimitConfig.areServerRulesActive();
+        this.rulesLocked = StackLimitConfig.isRemoteSession();
+        this.rulesAvailable = StackLimitConfig.areStackRulesEnabled();
         this.pendingStackLimit = StackLimitConfig.getStackLimit();
         this.pendingDisplayMode = StackLimitConfig.getDisplayMode();
         this.pendingSelectedItemCountMode = StackLimitConfig.getSelectedItemCountMode();
@@ -102,6 +104,21 @@ public class StackPlusConfigScreen extends Screen {
         this.pendingSelectedItemCountColorRgb = StackLimitConfig.getSelectedItemCountColorRgb();
         this.pendingUpdateNotificationsEnabled = StackLimitConfig.isUpdateNotificationsEnabled();
         this.pendingStackLimitPresetsVisible = StackLimitConfig.areStackLimitPresetsVisible();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        boolean remote = StackLimitConfig.isRemoteSession();
+        boolean available = StackLimitConfig.areStackRulesEnabled();
+        if (rulesLocked != remote || rulesAvailable != available) {
+            rulesLocked = remote;
+            rulesAvailable = available;
+            pendingStackLimit = StackLimitConfig.getStackLimit();
+            rebuildWidgets();
+        } else if (remote && pendingStackLimit != StackLimitConfig.getStackLimit()) {
+            setPendingStackLimit(StackLimitConfig.getStackLimit(), true, true);
+        }
     }
 
     @Override
@@ -117,12 +134,12 @@ public class StackPlusConfigScreen extends Screen {
 
         this.stackLimitSlider = new StackLimitSlider(left, layout.sliderY(), sliderWidth, 20, pendingStackLimit,
                 value -> setPendingStackLimit(value, false, true));
-        this.stackLimitSlider.active = !serverRulesActive;
+        this.stackLimitSlider.active = !rulesLocked;
         this.stackLimitSlider.setTooltip(stackRuleTooltip("tooltip.stackplus.config.stack_limit"));
         addRenderableWidget(this.stackLimitSlider);
 
         this.stackLimitInput = new EditBox(this.font, left + sliderWidth + CONTROL_GAP, layout.sliderY(), INPUT_WIDTH, 20, stackLimitText(pendingStackLimit));
-        this.stackLimitInput.active = !serverRulesActive;
+        this.stackLimitInput.active = !rulesLocked;
         this.stackLimitInput.setTooltip(stackRuleTooltip("tooltip.stackplus.config.stack_limit"));
         this.stackLimitInput.setMaxLength(14);
         this.stackLimitInput.setResponder(this::onStackLimitInputChanged);
@@ -146,7 +163,7 @@ public class StackPlusConfigScreen extends Screen {
                 })
                 .tooltip(stackRuleTooltip("tooltip.stackplus.config.item_limits"))
                 .bounds(left + secondaryButtonWidth + CONTROL_GAP, layout.displayModeY(), secondaryButtonWidth, 20)
-                .build()).active = !serverRulesActive;
+                .build()).active = !rulesLocked;
 
         this.selectedItemCountButton = Button.builder(selectedItemCountModeText(pendingSelectedItemCountMode), button -> {
                     pendingSelectedItemCountMode = pendingSelectedItemCountMode.next();
@@ -212,12 +229,16 @@ public class StackPlusConfigScreen extends Screen {
             int left = this.width / 2 - getControlWidth() / 2;
             graphics.text(this.font, Component.literal((currentPage + 1) + "/" + pageCount), left + 60, layout.presetLabelY(), 0xFFB8B8B8, false);
         }
-        String hint = serverRulesActive ? "screen.stackplus.config.server_rules_hint" : "screen.stackplus.config.existing_stack_hint";
+        String hint = rulesLocked ? ruleHint() : "screen.stackplus.config.existing_stack_hint";
         drawCenteredText(graphics, Component.translatable(hint), this.width / 2, layout.hintY(), 0xFFB8B8B8);
     }
 
+    private String ruleHint() {
+        return rulesAvailable ? "screen.stackplus.config.server_rules_hint" : "screen.stackplus.config.inactive_rules_hint";
+    }
+
     private Tooltip stackRuleTooltip(String key) {
-        return Tooltip.create(Component.translatable(serverRulesActive ? "screen.stackplus.config.server_rules_hint" : key));
+        return Tooltip.create(Component.translatable(rulesLocked ? ruleHint() : key));
     }
 
     private void drawCenteredText(GuiGraphicsExtractor graphics, Component text, int centerX, int y, int color) {
@@ -317,7 +338,9 @@ public class StackPlusConfigScreen extends Screen {
         if (!pendingStackLimitPresetsVisible) {
             return;
         }
-        addPresetEditButtons(left, presetLabelY - 6, buttonWidth, gap);
+        if (!rulesLocked) {
+            addPresetEditButtons(left, presetLabelY - 6, buttonWidth, gap);
+        }
 
         List<PresetEntry> presets = createPresetEntries();
         int pageCount = getPresetPageCount(presets.size());
@@ -374,7 +397,7 @@ public class StackPlusConfigScreen extends Screen {
         addRenderableWidget(Button.builder(message, button -> setPendingStackLimit(presetValue, true, true))
                 .tooltip(stackRuleTooltip("tooltip.stackplus.config.preset"))
                 .bounds(x, y, buttonWidth, 20)
-                .build()).active = !serverRulesActive;
+                .build()).active = !rulesLocked;
     }
 
     private void addCustomPreset() {

@@ -27,6 +27,7 @@
   "screen.stackplus.config.display_mode.description.compact": "Resume 1000 ou mais com K/M/B.",
   "screen.stackplus.config.existing_stack_hint": "Diminuir o limite não divide automaticamente os itens já empilhados.",
   "screen.stackplus.config.server_rules_hint": "O servidor define os limites das pilhas e as regras por item.",
+  "screen.stackplus.config.inactive_rules_hint": "Os limites locais não se aplicam neste servidor.",
   "screen.stackplus.config.preset.10k": "10K",
   "screen.stackplus.config.preset.100m": "100M",
   "screen.stackplus.config.preset.1b": "1B",

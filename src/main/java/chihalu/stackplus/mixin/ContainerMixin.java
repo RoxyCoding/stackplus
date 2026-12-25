@@ -14,10 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Container.class)
 public interface ContainerMixin {
 
-    @Inject(method = "getMaxStackSize", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getMaxStackSize()I", at = @At("RETURN"), cancellable = true)
     private void customContainerMaxCount(CallbackInfoReturnable<Integer> cir) {
         int original = cir.getReturnValue();
-        if (original <= 1) {
+        if (original <= 1 || !StackLimitConfig.areStackRulesEnabled()) {
             return;
         }
         cir.setReturnValue(Math.max(original, StackLimitConfig.getStackLimit()));
@@ -25,7 +25,7 @@ public interface ContainerMixin {
 
     @Inject(method = "getMaxStackSize(Lnet/minecraft/world/item/ItemStack;)I", at = @At("RETURN"), cancellable = true)
     private void customContainerMaxCountForStack(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() || !StackLimitConfig.areStackRulesEnabled()) {
             return;
         }
 
